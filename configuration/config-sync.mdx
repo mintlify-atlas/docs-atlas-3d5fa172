@@ -1,0 +1,162 @@
+---
+title: "Sync AnyDoor Configuration Across Multiple Macs"
+sidebarTitle: "Config Sync"
+description: "Keep app shortcuts, preferences, Quicklinks, and portable settings in sync across all your Macs using a cloud drive folder or WebDAV — no account required."
+---
+
+Config Sync lets every Mac you use share the same AnyDoor configuration without any account, server setup, or manual file copying. Point all your machines at one folder inside your cloud drive — or at a WebDAV directory — and AnyDoor takes care of the rest: app shortcuts, built-in item preferences, Quicklinks, and your portable settings converge automatically, even across offline gaps.
+
+Sync is **off by default** and fully optional. It is separate from the backup/restore flow in the same Settings tab: backup produces a one-shot snapshot file; sync is continuous multi-Mac convergence. Both can be used independently.
+
+<Note>
+Config Sync and Backup & Restore live in **Settings → Sync** but serve different purposes. Sync is for day-to-day convergence across machines you regularly use. Backup is for migrating to a new Mac or sharing a configuration snapshot. You can use both.
+</Note>
+
+---
+
+## Setup
+
+<Steps>
+  <Step title="Open Settings → Sync on your first Mac">
+    Click the menu bar icon, choose **Settings**, and navigate to the **Sync** tab. Locate the **Config Sync** section at the top.
+  </Step>
+  <Step title="Turn on Sync automatically">
+    Toggle **Sync automatically** to on. If you have chosen the folder transport (the default), AnyDoor will immediately open a folder picker.
+  </Step>
+  <Step title="Choose a folder inside your cloud drive">
+    Pick any folder inside your cloud drive's local mount — for example, a dedicated `AnyDoor` folder inside:
+    - `~/Library/CloudStorage/GoogleDrive-…` (Google Drive)
+    - `~/Dropbox`
+    - `~/Library/Mobile Documents/com~apple~CloudDocs` (iCloud Drive)
+    - A NAS or Syncthing-managed directory
+
+    AnyDoor creates the folder if it doesn't exist.
+  </Step>
+  <Step title="Repeat on every other Mac">
+    On each additional Mac, open **Settings → Sync**, enable sync, and choose the **same** folder. Changes propagate within seconds to minutes, depending on how fast your cloud client moves the files.
+  </Step>
+</Steps>
+
+<Tip>
+Mark the sync folder "available offline" or "keep downloaded" in your cloud client. macOS File Provider can evict file contents to "dataless" placeholders; AnyDoor defends with timeouts and retries, but a locally-materialised folder syncs noticeably faster and more reliably.
+</Tip>
+
+---
+
+## WebDAV setup
+
+If you prefer not to run a cloud-drive client — or you self-host — switch the transport to **WebDAV** in the sync settings and fill in three fields:
+
+<Steps>
+  <Step title="Select WebDAV transport">
+    In **Settings → Sync**, click the segmented control and choose **WebDAV**.
+  </Step>
+  <Step title="Enter the server URL">
+    Paste the URL of a directory on your WebDAV server, for example `https://dav.example.com/AnyDoor`. HTTPS is required for remote hosts; plain HTTP is accepted only for loopback addresses (useful for local testing).
+
+    Supported servers: Nextcloud, 坚果云 (create an app password under 安全选项), Synology, and any standard WebDAV server.
+  </Step>
+  <Step title="Enter your username and app password">
+    Provide your WebDAV username and an app-specific password. The password is stored in the macOS Keychain and never written to preferences or included in backups. Leaving the password field blank when re-saving an existing configuration keeps the stored password unchanged.
+  </Step>
+  <Step title="Click Connect">
+    AnyDoor verifies the credentials and creates the target directory if it doesn't exist. The status line updates to confirm the connection.
+  </Step>
+</Steps>
+
+<Note>
+WebDAV has no file-system change events, so the engine polls the server approximately every 90 seconds (in addition to the usual on-change and wake triggers). Convergence is a little slower than the folder transport.
+</Note>
+
+---
+
+## What syncs
+
+When sync is enabled, the following configuration travels to every Mac pointing at the same folder:
+
+- **App shortcuts** — hotkey-to-app bindings. App paths are re-resolved per machine from bundle IDs, so a path like `/Applications/Xcode.app` is always correct even if it differs across machines.
+- **Built-in item preferences** — visibility, display order, and hotkeys for every built-in toggle, action, and submenu.
+- **Quicklinks** — all entries including names, link targets, keywords, Open With overrides, hotkeys, visibility, and display order.
+- **Portable settings** (`SyncSettingsRegistry`) — the complete whitelist of per-machine-agnostic preferences:
+  - Menu bar icon visibility and style
+  - Command Palette hotkey
+  - App language
+  - Hyper Key configuration (trigger, quick-press action, include-shift)
+  - Scheduled shutdown settings
+  - Clipboard settings (custom tags, category order, excluded bundle IDs)
+  - Color picker format
+  - Capture settings (save directory, naming template, auto-copy, auto-save, sound, delay, overlay timeout)
+  - Translation settings (target languages, auto-speak, service definitions and ordering)
+  - Installed Native Plugin set
+
+---
+
+## What never syncs
+
+The following are intentionally machine-local and never leave a device:
+
+| Category | Items |
+|---|---|
+| History | Clipboard history, translation history |
+| Credentials | API keys (Keychain) |
+| Machine identity | Privileged-helper approval, window positions |
+| Script Plugins | Install state, private stores, developer mode |
+| Sync config itself | Folder choice, device identity, the sync on/off toggle |
+
+---
+
+## How it works
+
+Each Mac writes exactly **one** state file into the sync folder and reads everyone else's:
+
+```
+<sync folder>/
+├── AnyDoor-SyncState-<device-A-id>.json   ← Mac A writes only this
+└── AnyDoor-SyncState-<device-B-id>.json   ← Mac B writes only this
+```
+
+A state file is the machine's *Sync Document*: one entry per configuration record, each stamped with a **hybrid logical clock** (wall time + logical counter + device ID). On every sync tick — at launch, approximately 10 seconds after any config change, on a folder-change event, every 15 minutes, and on wake — the engine:
+
+1. Captures local changes into its document (new clock stamps; records that vanished locally become tombstones).
+2. Reads all peer files and merges them: per record, the newer clock wins.
+3. Applies the merged result to local stores (including deletions).
+4. Writes its own file back if anything changed.
+
+The merge is commutative, associative, and idempotent (verified by property tests), so machines converge regardless of ordering, offline gaps, or how often files arrive. Because every file has a single writer, cloud clients never have to reconcile concurrent writes — the "conflicted copy" failure mode of shared-preferences syncing cannot happen structurally. Anything else in the sync folder, including conflict artefacts a cloud client might produce, fails the strict filename pattern and is ignored.
+
+---
+
+## Conflict semantics
+
+| Scenario | Result |
+|---|---|
+| Two Macs edit different records | Both changes survive |
+| Two Macs edit the same record | Newer clock wins everywhere, deterministically |
+| One Mac deletes, another still has the record | Deletion wins via tombstone (retained ~90 days) |
+
+Deleting a record writes a tombstone rather than erasing the entry, so a Mac that was offline for weeks cannot resurrect a deleted item. A concurrent same-record edit resolves silently — there is no conflict UI by design.
+
+---
+
+## Status and failure modes
+
+The status line in **Settings → Sync** reports the outcome of the last sync tick:
+
+| Status | Meaning |
+|---|---|
+| *(blank)* | Sync is idle or not yet run |
+| *Waiting for first sync…* | Enabled but no tick has completed yet |
+| *Last synced HH:MM* | The most recent successful tick |
+| *Sync failed: …* | The last tick failed; reason shown inline |
+
+Failure reasons include: folder missing, folder unreachable, folder not writable, WebDAV unauthorised, invalid configuration, and apply failed. A failed tick only delays convergence — it never corrupts state. The next trigger (change event, timer, or wake) retries automatically.
+
+Unreadable or corrupt peer files are skipped per file, so one Mac with a damaged state file does not block the others.
+
+**Detailed logs:** open Console.app, filter by subsystem `dev.bybee.AnyDoor`, category `sync`.
+
+---
+
+## Disabling sync
+
+Turning sync off stops the engine but keeps your local configuration, the machine's state file in the folder, and its local document intact. Re-enabling resumes where it left off — no data is lost on either side.

@@ -1,0 +1,167 @@
+---
+title: "Text Translation with Multi-Provider Support in AnyDoor"
+sidebarTitle: "Translation"
+description: "Translate typed text, the current selection, or OCR'd screen content across Apple, Google, Bing, DeepL, and OpenAI-compatible providers simultaneously."
+---
+
+AnyDoor's translation system lets you translate text from anywhere on your Mac — by typing directly, by selecting text in any app, or by OCR-recognizing text from any region of the screen — and see results from multiple providers side by side in a single streaming panel. API keys are stored securely in Keychain, every successful translation is saved to a searchable history, and text-to-speech can read results aloud automatically.
+
+## Entry Points
+
+<CardGroup cols={3}>
+  <Card title="Translate Typed Text" icon="keyboard">
+    Press the **Translate** hotkey or click the Translation row in the menu bar panel to open the translation window with an empty text field. Type or paste any text and press **Return** to translate.
+  </Card>
+  <Card title="Translate Selection" icon="text.cursor">
+    Select text in any application, then press the **Translate Selection** hotkey. AnyDoor reads the selection via `SelectedTextReader`, writes it into the translation panel, and runs all enabled providers automatically.
+  </Card>
+  <Card title="OCR and Translate" icon="text.viewfinder">
+    Press the **OCR + Translate** hotkey to enter region-selection mode. Draw a rectangle over any on-screen text — AnyDoor recognizes it with Apple Vision and feeds the result directly into the translation panel.
+  </Card>
+</CardGroup>
+
+<Note>
+  When **Translate Selection** is used, AnyDoor's `SelectedTextReader` preserves the user's full pasteboard contents. The temporary copy/restore writes that AnyDoor performs internally are suppressed from clipboard history so no clipboard entries are created.
+</Note>
+
+## Supported Providers
+
+Run any combination of providers simultaneously — results appear as stacked cards in the translation panel, each streaming independently:
+
+| Provider | Kind | Notes |
+|---|---|---|
+| **Apple** | On-device | Uses Apple's Translation framework; no data leaves the device. Language packs can be downloaded from Settings → Translation. Available on supported macOS versions. |
+| **Google** | Free (unofficial) | Google Translate free endpoint; no API key required. |
+| **Bing** | Free (unofficial) | Microsoft Bing Translator free endpoint; no API key required. |
+| **DeepL** | API | DeepL Pro/Free API. Requires a DeepL API key stored in Keychain. |
+| **OpenAI** | OpenAI-compatible | `gpt-5.4-mini` via `https://api.openai.com/v1`. Configurable model and prompt template. |
+| **DeepSeek** | OpenAI-compatible | `deepseek-v4-flash` via `https://api.deepseek.com`. Ships with `thinking` disabled by default via `extraBodyJSON`. |
+| **通义千问 Qwen** | OpenAI-compatible | `qwen-plus` via DashScope international endpoint. |
+| **Gemini** | OpenAI-compatible | `gemini-3.5-flash` via Google's OpenAI-compatible endpoint. |
+| **Kimi** | OpenAI-compatible | `kimi-k2.6` via Moonshot AI. |
+| **智谱 GLM** | OpenAI-compatible | `glm-4.7-flash` via Zhipu AI. |
+| **OpenRouter** | OpenAI-compatible | Routes to any OpenRouter-hosted model. |
+| **Ollama** | OpenAI-compatible | Local inference at `http://localhost:11434/v1/`. Pre-filled API key `ollama`. |
+| **Custom** | OpenAI-compatible | Any OpenAI-compatible endpoint — set the base URL, model, and optional prompt template. |
+
+### Adding a Provider
+
+<Steps>
+  <Step title="Open Translation Settings">
+    Go to **Settings → Translation** and scroll to the Services section.
+  </Step>
+  <Step title="Click Add Service">
+    Click the **+** button and choose a preset from the catalog (DeepL, OpenAI, DeepSeek, Qwen, Gemini, Kimi, GLM, OpenRouter, Ollama, or Custom). The preset pre-fills the base URL, model, and default prompt template.
+  </Step>
+  <Step title="Enter Your API Key">
+    Type your API key in the key field. It is stored in the macOS Keychain under the service's ID — never in `UserDefaults` or any synced file.
+  </Step>
+  <Step title="Enable and Reorder">
+    Toggle the service on and drag it in the list to set the display order. Services are sorted by their `order` field; `enabledServicesInOrder` filters and sorts automatically.
+  </Step>
+</Steps>
+
+## Language Settings
+
+Configure in **Settings → Translation**:
+
+- **Default target language** — the language AnyDoor translates into by default
+- **Fallback target language** — used automatically when the detected or chosen source language matches the default target, so a "same language" request still produces a useful result (default: English)
+- **Auto-detect source** — leave the source language set to Auto for AnyDoor to detect it via `LanguageDetector` (Apple's Natural Language framework)
+
+The `TranslationCoordinator.effectiveTarget()` method implements the fallback logic: if the detected source equals the configured target, the second target language is substituted automatically.
+
+## The Translation Panel
+
+The translation panel is a floating `NSPanel` that stays above other windows while you work:
+
+- **Source text field** — type or paste text; auto-detection updates the detected language badge as you type
+- **Source language picker** — override the auto-detected language or lock to a specific source
+- **Target language picker** — swap or change the target language on the fly
+- **Language swap button** — exchanges source and target with one click
+- **Provider result cards** — one card per enabled provider, each streaming its result independently. LLM providers emit delta chunks that appear character by character; one-shot providers (Google, Bing) yield a single final result.
+- **Copy button** — copies the result from any card
+- **TTS button** — reads the source or translated text aloud (see Text-to-Speech below)
+- **Pin button** — pins the panel to always-on-top mode so it stays visible while you work in other apps
+- **Re-translate** — re-runs all providers with the current text and languages
+
+### Manual-On-Expand Mode
+
+Any provider can be set to **manual-on-expand** mode in Settings. In this mode, the card renders collapsed by default and only sends its translation request when you click to expand it. This is useful for expensive API providers you want to consult selectively.
+
+## Text-to-Speech
+
+AnyDoor uses `AVSpeechSynthesizer` (via `SpeechService`) to read text aloud:
+
+- Click the **TTS** button on any card to read the source text or that card's translated result
+- Enable **Auto-speak** in **Settings → Translation** to automatically read the first successful result from each translation run
+- Auto-speak fires once per run token — re-pressing the translate button on the same text does not trigger a second read
+
+## Translation History
+
+Every successful translation is recorded to SwiftData via `TranslationHistoryStore`. Translations from the same run (the same press of the translate button) are grouped together in the history view so all provider results for a single text appear under one entry.
+
+History features:
+
+- **Per-run grouping** — all provider cards from one invocation share a `runID`
+- **Favorites** — star any history entry to exempt it from pruning
+- **Copy** — copy the source text or any provider's result from history
+- **Re-translate** — re-run the providers with the original text and languages
+- **Retention trimming** — configure the maximum number of non-favorite records to retain (default: 200); older records are pruned after each new entry is written
+- **Clear all** — permanently delete all non-favorite history records
+
+Access history from the Translation panel's history icon or from the Translation row in the menu bar panel.
+
+## OpenAI-Compatible Provider Configuration
+
+All LLM-backed providers share the same `OpenAICompatibleProvider` implementation and expose these configuration fields:
+
+<ParamField path="baseURL" type="string" required>
+  The base URL of the OpenAI-compatible endpoint, e.g. `https://api.openai.com/v1`.
+</ParamField>
+
+<ParamField path="model" type="string" required>
+  The model identifier, e.g. `gpt-5.4-mini` or `deepseek-v4-flash`.
+</ParamField>
+
+<ParamField path="promptTemplate" type="string">
+  A Handlebars-style template rendered into the user message. Available placeholders: `{{source}}` (source language name or "auto"), `{{target}}` (target language name), `{{text}}` (the text to translate). Defaults to a built-in template when omitted.
+</ParamField>
+
+<ParamField path="extraBodyJSON" type="string">
+  Extra fields merged into the `/chat/completions` request body as a JSON string. Used by DeepSeek to disable chain-of-thought: `{"thinking":{"type":"disabled"}}`.
+</ParamField>
+
+<ParamField path="extraHeadersJSON" type="string">
+  Extra HTTP headers merged into the request as a JSON object string. Useful for OpenRouter's `HTTP-Referer` or `X-Title` fields.
+</ParamField>
+
+## Apple Language Packs
+
+Apple's on-device translation requires language packs to be downloaded before first use. If the required pack for a source→target pair is not installed, the Apple card shows a download prompt.
+
+Download language packs directly from **Settings → Translation → Apple Language Packs**. The download is managed by Apple's Translation framework and does not require an internet connection once complete.
+
+<Info>
+  Apple on-device translation is available on macOS 12 and later but language pack availability varies by macOS version and language pair. AnyDoor's UI surfaces the pack's current phase (checking, needs download, downloading, installed, unsupported) directly on the Apple provider card.
+</Info>
+
+## Provider Streaming Architecture
+
+The `TranslationCoordinator` fans each translation request out to all enabled providers concurrently. Each provider runs in its own Swift `Task` so one failure or slow network does not delay results from other providers.
+
+The streaming contract is uniform across all provider types:
+
+```swift
+// LLM providers emit multiple .delta chunks followed by a .final chunk.
+// One-shot providers (Google, Bing) emit a single .final chunk.
+// Detected source language arrives as a .detected chunk when available.
+protocol TranslationProvider: Sendable {
+    var id: String { get }
+    var kind: TranslationServiceKind { get }
+    func translate(_ request: TranslationRequest)
+        -> AsyncThrowingStream<TranslationChunk, Error>
+}
+```
+
+Stale results from superseded runs (where the user re-translates before all providers finish) are guarded by a run token — tasks from the previous run are cancelled and their results discarded.

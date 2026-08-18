@@ -1,0 +1,220 @@
+---
+title: "Write Your First AnyDoor Script Plugin in TypeScript"
+sidebarTitle: "Authoring Guide"
+description: "Scaffold, build, and install a Script Plugin for AnyDoor — TypeScript bundled to plain JS, executed inside a capability sandbox on system JavaScriptCore."
+---
+
+Script Plugins are third-party packages that extend AnyDoor's command palette with searchable rows, drill-in second-level lists, and paginated markdown detail pages. You author them in TypeScript, bundle them to a single plain-JS file with esbuild, and AnyDoor loads the bundle on the system JavaScriptCore — no bundled runtime, one isolated context per plugin, so a broken plugin never stalls another. The [`@anydoor-dev/api`](https://www.npmjs.com/package/@anydoor-dev/api) package provides fully typed entry points whose capability API is narrowed at compile time to exactly what your manifest declares — the sandbox boundary is checked before the code ever runs.
+
+## From Scaffold to Palette
+
+<Steps>
+  <Step title="Scaffold the project">
+    Run the scaffolder with `pnpm create` — no prior installation needed:
+
+    ```bash
+    pnpm create @anydoor-dev/plugin my-plugin
+    # or equivalently:
+    pnpm dlx @anydoor-dev/create-plugin my-plugin
+    ```
+
+    The scaffolder accepts a few optional flags:
+
+    | Flag | Purpose |
+    | --- | --- |
+    | `--id <id>` | Manifest plugin id (defaults to a slug of the directory name) |
+    | `--name <name>` | Display name (defaults to a title-cased directory name) |
+    | `--force` | Allow scaffolding into a non-empty directory |
+
+    You get a ready-to-build project:
+
+    ```
+    my-plugin/
+      src/manifest.ts   # Manifest with declared capabilities
+      src/plugin.ts     # Entry points: rows / list / detail / action
+      build.mjs         # esbuild bundler (pnpm build + pnpm dev watch mode)
+      package.json
+      tsconfig.json
+    ```
+  </Step>
+
+  <Step title="Install dependencies and build">
+    ```bash
+    cd my-plugin
+    pnpm install
+    pnpm build   # → dist/manifest.json + dist/bundle.js
+    ```
+
+    `build.mjs` bundles `src/plugin.ts` to a single platform-neutral ES module (no Node built-ins) and emits the validated `manifest.json` beside it. The `dist/` directory is the complete, loadable plugin package.
+  </Step>
+
+  <Step title="Install in AnyDoor">
+    Open **Settings → Plugins → Install Script Plugin…** and pick the `dist/` folder. The plugin's rows appear in the command palette immediately — no relaunch.
+
+    <Tip>
+      You can also distribute your plugin as a zip. AnyDoor accepts both a folder and a zip archive from the file picker, and the `anydoor://install-plugin?url=<https-zip-url>` deep-link scheme lets you distribute one-click install links.
+    </Tip>
+  </Step>
+
+  <Step title="Enable Developer Mode for hot-reload">
+    For an active development loop, skip the file-picker install and use Dev Plugin mode instead:
+
+    1. Open **Settings → Plugins** and enable **Developer Mode**.
+    2. Register `dist/` (your build output directory) as a Dev Plugin.
+    3. Run the watch build:
+
+    ```bash
+    pnpm dev
+    ```
+
+    Every save triggers a rebuild. AnyDoor detects the change and hot-reloads the plugin in the palette within seconds — no reinstall, no relaunch needed.
+
+    <Note>
+      Dev Plugins surface **full error messages and stack traces** inline where a production-installed plugin would show only a generic error. Use developer mode whenever you are iterating.
+    </Note>
+  </Step>
+</Steps>
+
+## A Minimal Working Plugin
+
+The scaffolded `src/manifest.ts` and `src/plugin.ts` together form a complete, working Hacker News front-page browser. The manifest is the single source of truth for declared capabilities:
+
+```typescript
+// src/manifest.ts
+import { defineManifest } from "@anydoor-dev/api";
+
+export default defineManifest({
+  id: "dev.anydoor.hn-top",
+  name: "Hacker News Top",
+  description: "Top stories from Hacker News as a searchable list.",
+  version: "1.0.0",
+  apiVersion: 1,
+  capabilities: ["fetch", "openURL"],
+  localizedNames: {
+    zh: "Hacker News 热门",
+  },
+  localizedDescriptions: {
+    zh: "以可搜索列表展示 Hacker News 热门文章。",
+  },
+});
+```
+
+The plugin entry points use `definePlugin`, which narrows the `api` parameter to the capabilities the manifest declares:
+
+```typescript
+// src/plugin.ts
+import { definePlugin, actions, type Row } from "@anydoor-dev/api";
+import manifest from "./manifest.js";
+
+const FRONT_PAGE_URL =
+  "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30";
+
+interface Story {
+  id: string;
+  title: string;
+  url: string;
+  author: string;
+  points: number;
+}
+
+const stories = new Map<string, Story>();
+
+definePlugin(manifest, {
+  async rows(query, api) {
+    const response = await api.fetch(FRONT_PAGE_URL);
+    if (!response.ok) {
+      throw new Error(`HN request failed: ${response.status}`);
+    }
+    const hits = (JSON.parse(response.body).hits ?? []) as Array<{
+      objectID: string;
+      title?: string;
+      url?: string;
+      author?: string;
+      points?: number;
+    }>;
+
+    stories.clear();
+    for (const hit of hits) {
+      if (hit.title) {
+        stories.set(hit.objectID, {
+          id: hit.objectID,
+          title: hit.title,
+          url: hit.url ?? `https://news.ycombinator.com/item?id=${hit.objectID}`,
+          author: hit.author ?? "unknown",
+          points: hit.points ?? 0,
+        });
+      }
+    }
+
+    const needle = query.trim().toLowerCase();
+    return [...stories.values()]
+      .filter((s) => !needle || s.title.toLowerCase().includes(needle))
+      .map<Row>((s) => ({
+        id: s.id,
+        title: s.title,
+        subtitle: `${s.points} pts · by ${s.author}`,
+        symbol: "newspaper",
+        actionLabel: "Details",
+        action: actions.detail(),
+      }));
+  },
+
+  detail(rowId) {
+    const story = stories.get(rowId);
+    if (!story) return "# Not found\n\nReopen the list to refresh.";
+    return [
+      `# ${story.title}`,
+      "",
+      `**${story.points}** points · by **${story.author}**`,
+      "",
+      `- [Read the article](${story.url})`,
+    ].join("\n");
+  },
+
+  async action(rowId, _actionId, _argument, api) {
+    const story = stories.get(rowId);
+    if (story) await api.openURL(story.url);
+  },
+});
+```
+
+<Info>
+  The plugin's JS context persists across invocations, so the `stories` map populated in `rows()` is available when `detail()` or `action()` runs — no need to refetch.
+</Info>
+
+## Debugging and Diagnostics
+
+<CardGroup cols={2}>
+  <Card title="Safari Web Inspector" icon="safari">
+    Plugin JS contexts are inspectable with Safari's Web Inspector. In Safari, open **Develop → \<your machine\>** to find and attach to any live plugin context. You get the full console, breakpoints, and call-stack inspection.
+  </Card>
+  <Card title="Diagnostics Log" icon="document-text">
+    AnyDoor writes per-plugin logs to:
+
+    `~/Library/Application Support/dev.bybee.AnyDoor/ScriptPlugins/logs/<id>.log`
+
+    Every runtime error is recorded here, including errors from production-installed plugins that show only a generic message in the palette.
+  </Card>
+</CardGroup>
+
+### Watchdog
+
+AnyDoor runs a 30-second dual watchdog on every plugin invocation — synchronous and async runaway scripts alike are killed when the deadline expires. The plugin's next invocation gets a **fresh JavaScript context**, so a crashed or timed-out plugin automatically recovers on the next palette interaction without any user action.
+
+<Warning>
+  Avoid unbounded loops or network calls without timeouts. Any single `rows()`, `list()`, `detail()`, or `action()` call that does not complete within 30 seconds will be terminated.
+</Warning>
+
+## GitHub Template
+
+The [anydoor-plugin-template](https://github.com/ZingerLittleBee/anydoor-plugin-template) repository is a ready-made starting point whose release workflow automatically attaches an installable `plugin-*.zip` to every version tag. Fork it, push a tag, and GitHub Actions produces a distributable zip your users can install with a single `anydoor://install-plugin?url=…` link.
+
+## Adding `@anydoor-dev/api` Manually
+
+Scaffolded projects depend on `@anydoor-dev/api` automatically. To add it to an existing project:
+
+```bash
+pnpm add @anydoor-dev/api
+```
+
+Worked examples — a V2EX browser and a full Hacker News browser with paginated comment threads and translation support — live under [`tooling/examples`](https://github.com/ZingerLittleBee/AnyDoor/tree/main/tooling/examples) in the AnyDoor repository.

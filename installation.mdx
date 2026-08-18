@@ -1,0 +1,125 @@
+---
+title: "Install AnyDoor on macOS from Source"
+sidebarTitle: "Installation"
+description: "Build and install AnyDoor from source on macOS 14+. Covers full app install, binary-only build, development mode, and granting Accessibility permission."
+---
+
+AnyDoor is distributed as source and built locally with Swift Package Manager. There is no pre-built download required — a single `make install` command compiles the release binary and assembles a complete `/Applications/AnyDoor.app` bundle, including the privileged XPC helper, app icon, and resource bundle. The build is reproducible and requires no Xcode IDE: the Swift 6.2 command-line toolchain is sufficient.
+
+## Requirements
+
+Before you begin, confirm your system meets these requirements:
+
+<CardGroup cols={2}>
+  <Card title="macOS 14 Sonoma or later" icon="apple">
+    AnyDoor targets `.macOS(.v14)` in its Package.swift. It will not build or run on earlier releases.
+  </Card>
+  <Card title="Swift 6.2 Toolchain" icon="swift">
+    Xcode 16.x ships Swift 6.2. Alternatively, install the matching Swift command-line tools from [swift.org](https://www.swift.org/download/).
+  </Card>
+</CardGroup>
+
+<Note>
+  Hot-reload development mode (`make`) additionally requires [`watchexec`](https://github.com/watchexec/watchexec). Install it with `brew install watchexec`. It is optional — you can develop without it using `swift build` and `swift run` directly.
+</Note>
+
+## Install as an App (Recommended)
+
+This is the standard path for running AnyDoor as a persistent menu bar app. It builds a release binary and assembles a proper `.app` bundle at `/Applications/AnyDoor.app`.
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/ZingerLittleBee/AnyDoor.git
+    cd AnyDoor
+    ```
+  </Step>
+  <Step title="Build and install">
+    ```bash
+    make install
+    ```
+    This runs `swift build -c release` internally, then copies the binary, the `AnyDoorHostsHelper` XPC daemon, `Info.plist`, `AppIcon.icns`, the resource bundle, and the Sparkle framework into `/Applications/AnyDoor.app`. The bundle is ad-hoc signed at the end so macOS accepts it.
+
+    The full install takes a few minutes on first run while Swift resolves and compiles dependencies.
+  </Step>
+  <Step title="Launch AnyDoor">
+    Open **Finder → Applications → AnyDoor** and double-click, or run:
+    ```bash
+    open /Applications/AnyDoor.app
+    ```
+    An icon appears in the menu bar. AnyDoor has no Dock icon — it runs as an `.accessory` process.
+  </Step>
+  <Step title="Grant Accessibility permission">
+    macOS will prompt you the first time AnyDoor tries to register its CGEvent tap. Open **System Settings → Privacy & Security → Accessibility**, find AnyDoor in the list, and toggle it on.
+
+    You can also reach this from inside AnyDoor: click the menu bar icon → **Settings → General**, where each permission shows a live status indicator and a one-click **Request** button.
+  </Step>
+</Steps>
+
+<Warning>
+  If you skip the Accessibility permission, AnyDoor starts but no hotkeys will work. The CGEvent tap requires this permission to intercept keyboard events before they reach other applications.
+</Warning>
+
+## Binary-Only Build
+
+If you only need the compiled binary (for scripting, inspection, or embedding), skip the app bundle assembly:
+
+```bash
+make swift-release
+```
+
+The release binary is placed at `.build/release/AnyDoor`. This runs `swift build -c release` and stops — no app bundle is created, no files are copied to `/Applications`.
+
+## Uninstall
+
+```bash
+make uninstall
+```
+
+This removes `/Applications/AnyDoor.app`. Your SwiftData store (key bindings, clipboard history, preferences) is stored separately in `~/Library/Application Support/` and is not removed.
+
+## Development Builds
+
+Development builds are for contributors and those who want to iterate on the source. They use a different process identity than the installed app, which has an important implication for permissions.
+
+<Tabs>
+  <Tab title="Standard build">
+    ```bash
+    # Compile all targets
+    swift build
+
+    # Run the app (dev process identity — no Bundle ID)
+    swift run AnyDoor
+    ```
+    `swift run` starts AnyDoor directly from the build output without assembling an app bundle. The process has no Bundle ID, which macOS treats as a distinct identity from `/Applications/AnyDoor.app`.
+  </Tab>
+  <Tab title="Hot-reload mode">
+    ```bash
+    # Requires: brew install watchexec
+    make
+    ```
+    The default `make` target runs `watchexec -r -e swift -- swift run AnyDoor`. It watches for changes to any `.swift` file and automatically recompiles and restarts the app, giving you a tight edit–run loop without manual restarts.
+  </Tab>
+  <Tab title="Run tests">
+    ```bash
+    swift test
+    ```
+    The test suite (`AnyDoorTests`) covers core logic including image codec paths, plugin runtime behavior, and time-dependent scenarios (using `swift-clocks` for deterministic clock control).
+  </Tab>
+</Tabs>
+
+<Warning>
+  The app started by `swift run` and the one installed by `make install` are **two distinct process identities**. macOS Accessibility permission is granted per identity — you must authorize each one separately in System Settings → Privacy & Security → Accessibility. Use `swift run` for day-to-day development; both identities share the same SwiftData store, so your configuration and history persist across both.
+</Warning>
+
+## Additional Permissions
+
+Accessibility is the only permission required for basic hotkey functionality. Additional features prompt for their own permissions the first time you use them:
+
+| Feature | Permission required |
+|---|---|
+| Screen capture, scrolling capture, recording | Screen Recording |
+| Dark Mode toggle, Finder/Dock restarts | Automation |
+| `/etc/hosts` edits (without XPC helper) | Administrator prompt |
+
+All permission statuses are visible in **Settings → General** with one-click request buttons.

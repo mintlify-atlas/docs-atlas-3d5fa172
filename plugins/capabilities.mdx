@@ -1,0 +1,182 @@
+---
+title: "Script Plugin Capabilities: AnyDoor's Sandbox Model"
+sidebarTitle: "Capabilities"
+description: "How AnyDoor's capability sandbox works, what each of the seven capabilities grants, what is permanently refused, and how to gate APIs at compile time."
+---
+
+AnyDoor's Script Plugin sandbox is built around a single rule: **a capability the plugin's manifest does not declare is never injected into its JavaScriptCore context**. It does not exist, it does not throw an access error, it is simply absent. There is no runtime permission prompt, no user-approval dialog for individual calls — the user approves the full capability set when they install the plugin. This design means the entire security surface is visible in one place: the `capabilities` array in `manifest.json`.
+
+## What Is Always Refused
+
+Regardless of what a manifest declares, certain host facilities are never granted to any Script Plugin:
+
+- **Shell execution** — no `exec`, `spawn`, or equivalent
+- **AppleScript** — no script bridge to other applications
+- **Filesystem access** — no reading or writing arbitrary paths
+- **Clipboard reading** — `pasteboard` grants *write* only; a plugin can never read what is on the clipboard
+
+These are architectural exclusions, not capability strings that could be added to a future manifest.
+
+## The Seven Capabilities
+
+| Capability string | Injected as | Signature |
+| --- | --- | --- |
+| `fetch` | `api.fetch` | `(url, options?) => Promise<FetchResponse>` |
+| `store` | `api.store` | `{ get, set, delete, keys }` |
+| `toast` | `api.toast` | `(kind, message) => Promise<void>` |
+| `pasteboard` | `api.copy` | `(text) => Promise<void>` |
+| `delay` | `api.delay` | `(ms) => Promise<void>` |
+| `openURL` | `api.openURL` | `(url) => Promise<void>` |
+| `translate` | `api.translate` | `(text) => Promise<string>` |
+
+### `fetch` — Network Requests
+
+<ParamField path="api.fetch" type="(url: string, options?: FetchOptions) => Promise<FetchResponse>">
+  Makes an HTTP/HTTPS request through the AnyDoor host transport. The host performs the request; the plugin never touches a raw socket. `FetchResponse` carries `ok` (boolean), `status` (number), and `body` (string).
+
+  ```typescript
+  async rows(query, api) {
+    const res = await api.fetch("https://hn.algolia.com/api/v1/search?tags=front_page");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = JSON.parse(res.body);
+    // ...
+  }
+  ```
+</ParamField>
+
+### `store` — Private Key-Value Store
+
+<ParamField path="api.store" type="{ get, set, delete, keys }">
+  A plugin-private key-value store keyed to the plugin's `id`. Data persists across palette invocations and **survives uninstall and reinstall** — uninstalling a Script Plugin never clears its store, so a reinstalled plugin finds all previously saved state.
+
+  ```typescript
+  // Save a preference
+  await api.store.set("translateEnabled", "true");
+
+  // Read it back (returns null if absent)
+  const enabled = await api.store.get("translateEnabled");
+
+  // List all keys
+  const keys = await api.store.keys();
+
+  // Remove an entry
+  await api.store.delete("translateEnabled");
+  ```
+</ParamField>
+
+### `toast` — User-Facing Notifications
+
+<ParamField path="api.toast" type="(kind: ToastKind, message: string) => Promise<void>">
+  Shows a brief toast notification in the AnyDoor UI. `kind` is one of `"info"`, `"success"`, or `"error"`.
+
+  ```typescript
+  await api.toast("error", "Translation failed — check Settings → Translate.");
+  await api.toast("success", "Copied to clipboard.");
+  ```
+</ParamField>
+
+### `pasteboard` — Clipboard Writes
+
+<ParamField path="api.copy" type="(text: string) => Promise<void>">
+  Writes text to the system clipboard through the host's self-write funnel. Copies made this way **never appear in clipboard history** managers, so a plugin can copy sensitive strings without leaking them to third-party clipboard tools.
+
+  Note the asymmetry: the capability string in the manifest is `"pasteboard"`, but the injected method is `api.copy`.
+
+  ```typescript
+  await api.copy(story.url);
+  await api.toast("success", "Link copied.");
+  ```
+</ParamField>
+
+### `delay` — One-Shot Timer
+
+<ParamField path="api.delay" type="(ms: number) => Promise<void>">
+  Resolves after `ms` milliseconds. JavaScriptCore provides no event loop and no `setTimeout`, so even a simple pause requires a host-granted capability. Only one-shot delays are available; there are no repeating timers.
+
+  ```typescript
+  await api.delay(500);
+  // continue after 500 ms
+  ```
+</ParamField>
+
+### `openURL` — Open URLs in the Browser
+
+<ParamField path="api.openURL" type="(url: string) => Promise<void>">
+  Opens a URL in the user's default browser. **Only `http` and `https` URLs are accepted.** The host enforces this at the `ScriptOpenURLPolicy` level — any other scheme (`file:`, a custom app scheme, etc.) causes the promise to reject. A plugin cannot use this capability to reach the filesystem or launch arbitrary applications.
+
+  The same `http`/`https` restriction applies to the `actions.openURL(url)` row commit action.
+
+  ```typescript
+  async action(rowId, _actionId, _argument, api) {
+    const story = stories.get(rowId);
+    if (story) await api.openURL(story.url);
+  }
+  ```
+</ParamField>
+
+### `translate` — Machine Translation
+
+<ParamField path="api.translate" type="(text: string) => Promise<string>">
+  Translates text into the user's configured target language, using the translation service the user set up in AnyDoor's Settings. The source language is auto-detected; **the plugin cannot choose the direction or the service**.
+
+  The promise **rejects** in three situations:
+  - No usable translation service is configured in Settings
+  - The translation provider returns an error
+  - The input text exceeds **10,000 characters** (free providers have hard length limits; LLM providers bill by volume)
+
+  `translate` is a declared capability — rather than silently available — precisely because it can spend the user's paid API quota. Declaring it makes the cost visible to the user at install time.
+
+  ```typescript
+  async detailAction(rowId, actionId, api) {
+    const original = getStoryText(rowId);
+    try {
+      const translated = await api.translate(original);
+      return {
+        markdown: translated,
+        actions: [{ id: "original", label: "显示原文" }],
+      };
+    } catch {
+      await api.toast("error", "Translation failed.");
+      return { markdown: original, actions: [{ id: "translate", label: "翻译" }] };
+    }
+  }
+  ```
+</ParamField>
+
+## Compile-Time Capability Gating
+
+`definePlugin` uses TypeScript conditional types to narrow the `api` object to precisely the capabilities the manifest declares. If you try to call an API your manifest does not list, the TypeScript compiler rejects it — you never ship a plugin that would silently fail at runtime.
+
+```typescript
+// src/manifest.ts
+export default defineManifest({
+  id: "dev.anydoor.example",
+  name: "Example",
+  description: "Capability gating demo.",
+  version: "1.0.0",
+  apiVersion: 1,
+  capabilities: ["fetch"],   // only fetch declared
+});
+```
+
+```typescript
+// src/plugin.ts
+import { definePlugin, actions } from "@anydoor-dev/api";
+import manifest from "./manifest.js";
+
+definePlugin(manifest, {
+  async rows(query, api) {
+    const res = await api.fetch("https://example.com/data.json"); // ✅ ok
+
+    await api.toast("info", "hello");   // ❌ compile error: Property 'toast'
+                                         //    does not exist on type DeclaredAPI<["fetch"]>
+    await api.delay(100);               // ❌ compile error: same reason
+  },
+});
+```
+
+<Tip>
+  Declare only the capabilities you actually use. A narrower capability set is easier for users to understand at install time, and the TypeScript compiler will catch any accidental use of an undeclared API before you ever build the plugin.
+</Tip>
+
+The capability list is also validated by AnyDoor at load time — any string not in the known set causes an `unknownCapability` manifest error and the plugin is refused entirely. See [Manifest Reference → Validation Errors](/plugins/manifest-reference#validation-errors) for the full list of load-time errors.

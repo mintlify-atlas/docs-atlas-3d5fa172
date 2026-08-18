@@ -1,72 +1,94 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "AnyDoor",
+  "theme": "almond",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#ffffff",
+    "light": "#050507",
+    "dark": "#95cdf3"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
+  "favicon": "https://media.brand.dev/4b7969dd-55f5-4586-ad81-f4d79e27c345.png",
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "https://media.brand.dev/38928a58-53bd-41b1-83cb-8c3fbb17a553.svg",
+    "dark": "https://media.brand.dev/38928a58-53bd-41b1-83cb-8c3fbb17a553.svg"
   },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/ZingerLittleBee/AnyDoor"
     }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/ZingerLittleBee/AnyDoor"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/app-shortcuts",
+              "features/command-palette",
+              "features/clipboard-history",
+              "features/screen-capture",
+              "features/translation"
+            ]
+          },
+          {
+            "group": "Built-in Tools",
+            "pages": [
+              "features/system-toggles",
+              "features/window-layout",
+              "features/hosts-management",
+              "features/hyper-key",
+              "features/quicklinks"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings-overview",
+              "configuration/config-sync",
+              "configuration/backup-restore",
+              "configuration/permissions"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Plugins",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "plugins/overview",
+              "plugins/native-plugins",
+              "plugins/installing-script-plugins"
+            ]
+          },
+          {
+            "group": "Script Plugin Development",
+            "pages": [
+              "plugins/authoring-guide",
+              "plugins/manifest-reference",
+              "plugins/capabilities",
+              "plugins/api-reference"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

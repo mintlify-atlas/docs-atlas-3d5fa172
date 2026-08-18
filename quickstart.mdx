@@ -1,47 +1,130 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with AnyDoor in 5 Minutes"
+sidebarTitle: "Quickstart"
+description: "Go from install to a working app shortcut and command palette query in minutes. Covers Accessibility setup, hotkey recording, and core feature overview."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+This guide walks you from a fresh installation to a fully working setup: Accessibility granted, a real app shortcut recorded, and the command palette running its first calculation. By the end you'll understand AnyDoor's core interaction model and know where to go to explore the rest of its features.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+If you haven't installed AnyDoor yet, start with the [Installation guide](/installation).
 
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+## First-Time Setup
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
-    ```bash
-    npm install your-package
-    ```
+  <Step title="Launch AnyDoor">
+    Open `/Applications/AnyDoor.app`. Because AnyDoor runs as an `.accessory` process, nothing appears in the Dock — look for the AnyDoor icon in your **menu bar** instead. If you don't see it, make sure your menu bar isn't hidden or overflowing.
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
+  <Step title="Grant Accessibility permission">
+    On first launch, macOS will surface a prompt asking for Accessibility access — or AnyDoor's hotkeys simply won't fire. Open **System Settings → Privacy & Security → Accessibility** and enable the toggle next to AnyDoor.
+
+    <Tip>
+      You can also open this directly from AnyDoor: click the menu bar icon → **Settings → General**. Every permission (Accessibility, Screen Recording, Automation) shows a live ✓ / ✗ status and a **Request** button that takes you straight to the right pane in System Settings.
+    </Tip>
+
+    After granting Accessibility, no restart is needed — AnyDoor's CGEvent tap registers immediately.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash
-    your-cli start
-    ```
+  <Step title="Open Settings">
+    Click the AnyDoor icon in the menu bar. The Liquid Glass panel opens, listing every enabled item. Click **Settings** (the gear icon) to open the Settings window.
+  </Step>
+
+  <Step title="Add your first app shortcut">
+    In the **Panel** tab, click **+** to add a new shortcut entry.
+
+    1. **Record the hotkey** — click the shortcut field (it shows a placeholder like `⌘ + ...`). While the field is focused, press your desired key combination. AnyDoor shows a live preview of the modifiers as you hold them, and warns you if the combination conflicts with an existing binding.
+    2. **Choose the target app** — click **Select...** and pick an app from the browser, or start typing its name to filter. A good first choice is a browser or terminal you open constantly.
+    3. Click **Save**.
+
+    The new shortcut appears in the panel list with its hotkey badge.
+  </Step>
+
+  <Step title="Use the app shortcut">
+    Press the key combination you just recorded — from anywhere on the system, with any app in focus:
+
+    | App state | What happens |
+    |---|---|
+    | Not running | AnyDoor launches the app |
+    | Running but in the background | AnyDoor brings it to the front |
+    | Running and already frontmost | AnyDoor hides it |
+
+    Press the same key a second time to hide the app again. This three-state toggle — **open → activate → hide** — is the core model behind every AnyDoor app shortcut.
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Using the Command Palette
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+The command palette is a Spotlight-style launcher that searches and runs any AnyDoor command, app shortcut, or built-in action from one place. It also does inline math, unit/currency conversions, and developer-tool transformations.
+
+<Steps>
+  <Step title="Open the command palette">
+    The default hotkey is shown in **Settings → General** under "Command Palette". Press it from anywhere on the system to open the palette. You can change this hotkey at any time — click the hotkey field and record a new combination.
+  </Step>
+
+  <Step title="Try an inline calculation">
+    Type a math expression directly:
+
+    ```
+    2 + 2
+    ```
+
+    The result (`4`) appears at the top of the list as you type. Press **Return** to copy it to the clipboard.
+
+    The calculator supports arithmetic, parentheses, powers (`^`), percentage literals (`1234 * 8%`), the constants `pi` and `e`, and scientific functions like `sqrt`, `sin`, `log`, and `pow`. Trigonometric functions operate in radians.
+
+    <Note>
+      Bare numbers are treated as port searches, not calculations. Prefix with `=` to force calculation mode — for example, `=8080` computes 8080 (useful when a number happens to match a listening port).
+    </Note>
+  </Step>
+
+  <Step title="Try a currency conversion">
+    Type a conversion query:
+
+    ```
+    100 usd to eur
+    ```
+
+    The converted amount appears at the top. Press **Return** to copy it. Currency rates are fetched from [Frankfurter](https://www.frankfurter.app/) (ECB data), cached daily, and work offline after the first fetch. A **Refresh rates** footer link lets you force-update the table on demand.
+
+    Unit conversions work the same way — try `3 ft to m`, `72 f to c`, or `1 gb to mib`.
+  </Step>
+
+  <Step title="Search and run any command">
+    Type any partial name — an app, a built-in action, or a system toggle — and use the arrow keys to navigate results. Press **Return** to execute the highlighted item. Everything AnyDoor can do is reachable from the palette without knowing the exact name.
+  </Step>
+</Steps>
+
+## What to Explore Next
+
+With your first shortcut working and the palette open, here's where to go next:
+
+<CardGroup cols={2}>
+  <Card title="More App Shortcuts" icon="keyboard" href="/features/app-shortcuts">
+    Add shortcuts for every app you use daily. Learn how to reorder, hide,
+    and manage conflicts.
+  </Card>
+  <Card title="Clipboard History" icon="clipboard" href="/features/clipboard-history">
+    Everything you copy is saved automatically. Open the clipboard wall to
+    search and re-paste any previous item.
+  </Card>
+  <Card title="Screen Capture" icon="camera" href="/features/screen-capture">
+    Freeze the screen and select a region, window, or full display —
+    with an annotation editor, scrolling capture, and pin-on-screen.
+  </Card>
+  <Card title="Translation" icon="language" href="/features/translation">
+    Translate the current text selection or a screen region with a single
+    hotkey, across Apple, Google, DeepL, and OpenAI providers.
+  </Card>
+  <Card title="Command Palette" icon="magnifying-glass" href="/features/command-palette">
+    Deep-dive into developer tools (base64, URL encode, JSON prettify),
+    time zone conversions, Quicklinks, and script plugin commands.
+  </Card>
+  <Card title="Plugins" icon="puzzle-piece" href="/plugins/overview">
+    Enable Image Conversion and Hosts management, or install a TypeScript
+    script plugin to add your own palette commands.
+  </Card>
+</CardGroup>
+
+<Tip>
+  The menu bar panel lists every enabled item alongside its current state and hotkey. It's the fastest way to discover what AnyDoor can do — hover over the **App Shortcuts** or **Port Manager** rows to open side popovers with additional detail.
 </Tip>

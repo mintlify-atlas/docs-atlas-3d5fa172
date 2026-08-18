@@ -1,0 +1,170 @@
+---
+title: "macOS Permissions Required by AnyDoor"
+sidebarTitle: "Permissions"
+description: "Understand each macOS permission AnyDoor may request — Accessibility, Screen Recording, Automation, and Privileged Helper — and how to grant or verify each one."
+---
+
+AnyDoor requests macOS permissions only when a feature needs them. Most of the app works with Accessibility alone; Screen Recording, Automation, and the Privileged Helper are each gated behind the specific features that require them. **Settings → General** shows the live status of every permission with a one-click request button so you never have to navigate System Settings manually for the three primary permissions.
+
+---
+
+## Permission summary
+
+| Permission | Required for | How to grant |
+|---|---|---|
+| **Accessibility** | Global hotkeys, window layout, Hyper Key | System Settings → Privacy & Security → Accessibility |
+| **Screen Recording** | Screen capture, recording, OCR, QR scan, Color Picker, Screenshot Translate | Settings → General → Request, or System Settings → Privacy & Security → Screen Recording |
+| **Automation** | Dark Mode, Hide Desktop Icons, Show Hidden Files, Hide Dock, Auto-hide Menu Bar, Empty Trash, Restart Finder/Dock/SystemUIServer | macOS system prompt on first use (triggered from Settings → General) |
+| **Privileged Helper** | Hosts management (`/etc/hosts` writes), forced scheduled shutdown | Settings banner → authorize once with macOS password |
+
+<Warning>
+If you build AnyDoor from source using `swift run` and also install it with `make install`, the two binaries have **different code-signing identities**. macOS tracks Accessibility permission per identity — you must grant it separately for each. The same applies to any other permission that is TCC-tracked per process identity.
+</Warning>
+
+---
+
+## Accessibility
+
+Accessibility permission is the one permission AnyDoor always needs. Without it, the CGEvent tap cannot intercept keyboard events and no global hotkeys will fire.
+
+**What it enables:**
+- **CGEvent tap** at HID level (`.cghidEventTap`) — intercepts keyboard events before any app sees them, which is how all global hotkeys work.
+- **AX API** — reads and moves windows for the Window Layout tiling feature.
+- **Hyper Key** — the `hidutil` remapping is applied alongside the event tap; the tap watchdog monitors the mapping.
+
+**Watchdog behaviour:** macOS can temporarily disable a CGEvent tap if its callback exceeds the system's timing budget. AnyDoor runs a watchdog that detects this condition and automatically restarts the tap, so a momentary overload does not permanently break hotkeys.
+
+**How to grant:**
+
+<Steps>
+  <Step title="Open Settings → General">
+    Navigate to the **Permissions** section.
+  </Step>
+  <Step title="Click the Accessibility request button">
+    AnyDoor uses `AskForPermission` to guide you through the standard drag-into-list flow. Follow the on-screen prompt.
+  </Step>
+  <Step title="Confirm in System Settings">
+    System Settings → Privacy & Security → Accessibility opens automatically. Enable the toggle next to AnyDoor (or drag AnyDoor into the list if it is not there).
+  </Step>
+</Steps>
+
+Alternatively, navigate there directly:
+
+```
+System Settings → Privacy & Security → Accessibility
+```
+
+The status indicator in Settings → General updates within one second of granting the permission.
+
+---
+
+## Screen Recording
+
+Screen Recording permission is required whenever AnyDoor needs to read pixel data from the screen or capture it. AnyDoor requests this permission the first time you invoke a capture feature; you do not need to grant it in advance.
+
+**What it enables:**
+- Region, window, fullscreen, scrolling, and timed screenshot capture
+- Screen recording (MOV, MP4, GIF)
+- OCR (Vision framework reading a screen region)
+- QR code / barcode scan
+- Color Picker (system color sampler)
+- Screenshot Translate (OCR a region, then translate the recognized text)
+
+**How to grant:**
+
+<Steps>
+  <Step title="Trigger a capture feature">
+    Press any capture hotkey, use the panel, or click any capture action. AnyDoor calls `CGRequestScreenCaptureAccess()` and macOS shows the permission prompt.
+  </Step>
+  <Step title="Click Open System Settings (if directed)">
+    If macOS has previously denied the request, the prompt will not appear again. Click the **Request** button in Settings → General → Permissions → Screen Recording, which navigates to:
+    ```
+    System Settings → Privacy & Security → Screen Recording
+    ```
+    Enable the toggle next to AnyDoor.
+  </Step>
+</Steps>
+
+---
+
+## Automation
+
+Automation (Apple Events) permission lets AnyDoor send scripted commands to System Events and Finder. macOS grants this per target app: when you first trigger an Automation-backed feature, a system prompt appears asking whether AnyDoor may control that app.
+
+**What it enables:**
+
+| Feature | Target app |
+|---|---|
+| Dark Mode toggle | System Events |
+| Hide Desktop Icons | Finder |
+| Show Hidden Files | Finder |
+| Hide Dock (auto-hide toggle) | System Events |
+| Auto-hide Menu Bar | System Events |
+| Empty Trash | Finder |
+| Restart Finder | Finder |
+| Restart Dock | System Events |
+| Restart SystemUIServer + ControlCenter | System Events |
+
+**How to grant:**
+
+The macOS Automation prompt appears automatically the first time you trigger any of these features. Click **OK** to grant access to the target app.
+
+If you previously denied the prompt, or want to request it proactively:
+
+<Steps>
+  <Step title="Open Settings → General → Permissions">
+    Find the **Automation** row.
+  </Step>
+  <Step title="Click Request">
+    AnyDoor activates System Events (so the TCC state can be queried) and calls `AEDeterminePermissionToAutomateTarget` with `askUserIfNeeded: true`. The system prompt appears if the state is undetermined.
+  </Step>
+  <Step title="If the prompt does not appear">
+    The permission was previously denied. Click the button again; AnyDoor opens:
+    ```
+    System Settings → Privacy & Security → Automation
+    ```
+    Enable the toggle(s) for AnyDoor under the relevant target apps.
+  </Step>
+</Steps>
+
+<Note>
+Automation permission is granted per target app (System Events, Finder), not as a single blanket permission. You may see separate prompts for each target the first time you use features that require different targets.
+</Note>
+
+---
+
+## Privileged Helper
+
+The Privileged Helper is a `SMAppService` LaunchDaemon that AnyDoor registers to perform operations that require elevated privileges without prompting for a password on every use.
+
+**What it enables:**
+- **Hosts management** — writing `/etc/hosts` through a privileged XPC helper that verifies the caller's code signature before applying changes. Without the helper, AnyDoor falls back to an administrator-authorised AppleScript call instead.
+- **Forced scheduled shutdown** — executing shutdown via the privileged helper rather than the graceful System Events path.
+
+**When you need it:**
+
+The Privileged Helper is only needed if you install the Hosts plugin (Settings → Plugins) or enable **Forced shutdown** in Settings → General. If neither applies to you, you never need to install it.
+
+**How to authorize:**
+
+<Steps>
+  <Step title="Install the Hosts plugin or enable Forced shutdown">
+    Navigate to **Settings → Plugins** and install the Hosts plugin, or enable **Forced shutdown** in **Settings → General → Scheduled Shutdown**.
+  </Step>
+  <Step title="Respond to the Settings banner">
+    AnyDoor displays a banner prompting you to authorize the helper. Click the banner to proceed.
+  </Step>
+  <Step title="Approve in System Settings">
+    macOS opens **System Settings → General → Login Items & Extensions** (or the equivalent on your macOS version). Locate the AnyDoor daemon entry and click **Allow**. You may be asked for your macOS user password once.
+  </Step>
+</Steps>
+
+After authorization, the helper runs as a LaunchDaemon and `/etc/hosts` writes go through it — no further password prompts. Uninstalling the Hosts plugin unregisters the daemon (unless forced shutdown still needs it).
+
+---
+
+## Checking permission status
+
+All three primary permissions — Accessibility, Screen Recording, and Automation — have live status indicators in **Settings → General → Permissions**. The indicators poll every second while the General tab is visible, so they update immediately after you grant a permission in System Settings (no relaunch required).
+
+Each row shows either a green checkmark with "Granted" or an actionable button to request the permission. The one-click request buttons handle the correct flow for each permission type automatically.

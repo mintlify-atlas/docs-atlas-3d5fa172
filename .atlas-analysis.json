@@ -1,0 +1,108 @@
+{
+  "projectType": "saas",
+  "projectName": "AnyDoor",
+  "projectDescription": "A macOS menu bar control center driven by global hotkeys — toggle apps, flip system settings, and run quick actions from one keyboard-first command palette.",
+  "theme": "almond",
+  "primaryColor": "#ffffff",
+  "lightColor": "#050507",
+  "darkColor": "#95cdf3",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/app-shortcuts",
+              "features/command-palette",
+              "features/clipboard-history",
+              "features/screen-capture",
+              "features/translation"
+            ]
+          },
+          {
+            "group": "Built-in Tools",
+            "pages": [
+              "features/system-toggles",
+              "features/window-layout",
+              "features/hosts-management",
+              "features/hyper-key",
+              "features/quicklinks"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings-overview",
+              "configuration/config-sync",
+              "configuration/backup-restore",
+              "configuration/permissions"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Plugins",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "plugins/overview",
+              "plugins/native-plugins",
+              "plugins/installing-script-plugins"
+            ]
+          },
+          {
+            "group": "Script Plugin Development",
+            "pages": [
+              "plugins/authoring-guide",
+              "plugins/manifest-reference",
+              "plugins/capabilities",
+              "plugins/api-reference"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Global hotkey-driven app toggling — open, activate, or hide any app with one key combination",
+    "Spotlight-style command palette with inline calculator, unit/currency conversions, and developer tools",
+    "Clipboard history with searchable Liquid Glass card wall, categories, and smart image recognition",
+    "Full-featured screen capture suite: region, window, scrolling, recording, and annotation editor",
+    "Multi-provider text translation (Apple, Google, Bing, DeepL, OpenAI-compatible)",
+    "Hyper Key remapping (Caps Lock → Control + Option + Command layer via hidutil)",
+    "/etc/hosts profile management with privileged XPC helper",
+    "Script Plugin system — TypeScript packages extending the command palette with a capability sandbox",
+    "Config sync across Macs via shared folder or WebDAV (CRDT merge, no account required)",
+    "Window layout tiling, external display DDC brightness, port manager, and scheduled shutdown"
+  ],
+  "publicApiSurface": [
+    "definePlugin(manifest, handlers) — register Script Plugin entry points",
+    "defineManifest(manifest) — type-safe manifest declaration",
+    "actions.detail() / actions.list(listId) / actions.openURL(url) / actions.copy(text) / actions.argument() / actions.run(close?) — row commit action builders",
+    "rows(query, api) — provide root palette rows for a search query",
+    "list(listId, query, api, cursor?) — provide second-level rows (paginated)",
+    "detail(rowId, api, cursor?) — provide markdown detail page (paginated)",
+    "detailAction(rowId, actionId, api) — rebuild detail on footer button press",
+    "action(rowId, actionId, argument, api) — run a row action",
+    "api.fetch(url, options?) — HTTP request (requires `fetch` capability)",
+    "api.store.get/set/delete/keys — per-plugin key-value store (requires `store` capability)",
+    "api.toast(kind, message) — show a user-facing toast (requires `toast` capability)",
+    "api.copy(text) — write to clipboard outside history (requires `pasteboard` capability)",
+    "api.delay(ms) — one-shot timer (requires `delay` capability)",
+    "api.openURL(url) — open http/https URL (requires `openURL` capability)",
+    "api.translate(text) — translate through user's configured services (requires `translate` capability)",
+    "anydoor://install-plugin?url=<https-zip-url> — deep-link protocol for plugin installation",
+    "pnpm create @anydoor-dev/plugin — scaffold a new plugin project"
+  ]
+}

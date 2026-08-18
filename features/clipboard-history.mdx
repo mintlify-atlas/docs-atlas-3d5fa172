@@ -1,0 +1,138 @@
+---
+title: "Clipboard History: Browse and Re-paste Anything You've Copied"
+sidebarTitle: "Clipboard History"
+description: "A searchable card wall captures every text snippet, image, and file you copy — with OCR, QR decode, color detection, favorites, and custom categories."
+---
+
+Clipboard History records everything you copy to the macOS pasteboard and presents it as a horizontally-scrolling card wall you can search, filter, favorite, and re-paste — all without breaking your keyboard flow. Items are captured in the background by a lightweight polling watcher and organized into category tabs. An image recognition pipeline running on captured images extracts text via OCR, decodes barcodes and QR codes, and identifies dominant colors, turning every screenshot or diagram you copy into searchable, pasteable content.
+
+## Background Capture
+
+The `ClipboardWatcher` service polls `NSPasteboard.general.changeCount` every **0.5 seconds** — the standard approach since macOS provides no clipboard-change notification. When the change count differs from the last observed value, the watcher:
+
+1. Checks that clipboard monitoring is enabled and that `selfWriteDepth` is zero (AnyDoor's own paste operations are suppressed so they never re-enter history)
+2. Identifies the frontmost application at copy time as the `ClipboardSource` (bundle ID + display name)
+3. Calls `ClipboardCapture.classifyDeferred` to inspect the pasteboard types and produce a `Deferred` value
+4. For image entries, hops the PNG encode off the main actor via `Task.detached` to avoid blocking the timer tick on large screenshots
+
+The watcher recognizes three payload types: **text** (plain + optional RTF/HTML rich data), **image** (PNG-encoded), and **files** (file URLs).
+
+<Note>
+  **Privacy first.** If the pasteboard contains `org.nspasteboard.ConcealedType` or `org.nspasteboard.TransientType` markers — set by password managers and apps that opt out of history — the entry is silently skipped. No data from 1Password, Keychain prompts, or any other concealing app is ever recorded.
+</Note>
+
+## Opening the Clipboard Wall
+
+Assign a hotkey to **Clipboard Wall** in **Settings → Panel** (the default is **⌘⇧V** if configured) or click the Clipboard row in the menu bar panel. The wall opens as a floating panel showing all captured items as cards in reverse-chronological order.
+
+## Card Wall Interface
+
+The main view is a horizontal-scrolling grid of cards, each showing a preview of its content:
+
+- **Text cards** display the first few lines of the copied text
+- **Image cards** show a thumbnail of the captured image
+- **File cards** show the file icon and name
+- **Color cards** show a filled swatch with the HEX code
+- **OCR cards** display the recognized text extracted from an image
+- **QR/barcode cards** show the decoded payload string
+
+### Category Tabs
+
+Tabs across the top of the wall filter by kind:
+
+| Tab | Content |
+|---|---|
+| **All** | Every captured item, newest first |
+| **Text** | Plain and rich text entries |
+| **Image** | Captured bitmaps (excluding screenshots) |
+| **File** | File and folder URLs |
+| **Screenshots** | Images classified as screenshots |
+| **Color** | Color swatches detected inside images |
+| **OCR** | Text extracted from images via Vision |
+| **QR** | Barcodes and QR codes decoded from images |
+
+## Search
+
+Type in the search field to filter items. The search engine uses tokenized AND semantics — a multi-word query requires every token to appear in the item's content. Matching folds case, diacritics, and Unicode width, so `cafe` matches `café` and ASCII digits match their full-width Unicode equivalents.
+
+Matching is performed against the copied **content** only (the text, OCR result, QR payload, or color hex) — never against metadata like character counts or timestamps, which would otherwise produce confusing results.
+
+## Card Interactions
+
+| Action | Result |
+|---|---|
+| Click a card | Pastes the item into the previously frontmost application |
+| **⌥↵** on a text card | Pastes as plain text, stripping RTF/HTML formatting |
+| **Space** | Opens a Quick Look-style preview of the full content |
+| **E** | Opens the inline text editor for text-bearing items (text, OCR, QR) |
+| Right-click | Context menu: Edit, Copy, Favorite, Add to Category, Delete |
+
+## Favorites and Custom Categories
+
+Mark any item as a favorite from the context menu or with the star button on its card. Favorites appear in their own **Favorites** tab and are exempt from retention-based pruning — they are never automatically deleted.
+
+Custom categories let you group arbitrary items together:
+
+1. Right-click any card and choose **Add to Category**
+2. Select an existing category or create a new one
+3. The category appears as a tab in the wall's navigation bar
+
+Drag category tabs to reorder them. Each category's membership is stored as a JSON list of item IDs (`tagIDsJSON`) on the `ClipboardHistoryItem` SwiftData model.
+
+## Image Recognition
+
+When an image is captured, AnyDoor's recognition pipeline runs automatically in the background:
+
+<CardGroup cols={3}>
+  <Card title="OCR" icon="text.viewfinder">
+    Apple's Vision framework (`VNRecognizeTextRequest`) extracts text from the image and stores it as a separate OCR card linked to the source image.
+  </Card>
+  <Card title="Barcode / QR Decode" icon="qrcode">
+    `BarcodeRecognizer` decodes QR codes, Data Matrix, PDF417, and linear barcodes. The decoded payload is stored as a QR card.
+  </Card>
+  <Card title="Color Detection" icon="eyedropper">
+    Dominant colors inside the image are detected and stored as Color cards with their HEX values, ready to paste directly into code or design tools.
+  </Card>
+</CardGroup>
+
+## Source-App Filter
+
+Press **⌘K** in the clipboard wall to open a source-app filter panel listing every app that has contributed items to history. Select a source to show only items copied from that application.
+
+### Per-Source Exclusions
+
+In **Settings → Clipboard**, the Excluded Apps list lets you prevent specific applications from ever appearing in history. Common uses include:
+
+- Password managers (1Password, Bitwarden, etc.)
+- Terminal emulators when copying credentials
+- Private browsing windows
+
+Excluded bundle IDs travel with config backups and sync, so the same exclusion list is available on every Mac.
+
+## Retention and Maintenance
+
+Configure in **Settings → Clipboard**:
+
+- **Retention window** — automatically prune items older than N days (favorites and categorized items are exempt)
+- **Clipboard Monitoring** toggle — pause capture entirely without losing history
+- **Clear All History** action — permanently deletes all non-favorite items
+- **Clear Clipboard** action — writes an empty string to `NSPasteboard.general`, suppressing the watcher so the clear itself isn't recorded
+
+## Per-Item Visibility in the Panel
+
+Each clipboard history entry can be hidden from the menu bar panel's Clipboard row without deleting it from history. This keeps the panel tidy while preserving the full card wall for keyboard access.
+
+## Post-Capture Quick-Access Overlay Integration
+
+When a screenshot is taken, the captured image is automatically added to clipboard history. The quick-access overlay that appears in the bottom-left of the screen after a capture lets you copy, save, edit, pin, OCR, or delete the item — and the delete action also removes it from clipboard history simultaneously.
+
+## AnyDoor's Own Paste Suppression
+
+When AnyDoor re-pastes an item from history, it temporarily writes to `NSPasteboard.general`. The watcher's `beginSelfWrite` / `endSelfWrite` mechanism ensures these internal writes are never re-recorded as new history entries, preventing an infinite-growth loop.
+
+```swift
+// AnyDoor suppresses its own pasteboard writes via the watcher's self-write gate.
+// The selfWriteDepth counter ensures that even if a timer tick fires mid-write,
+// the interim pasteboard state is not captured.
+ClipboardWatcher.selfWrite(string: pastedText)
+```

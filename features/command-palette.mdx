@@ -1,0 +1,169 @@
+---
+title: "Command Palette: Search, Calculate, Convert, and Launch"
+sidebarTitle: "Command Palette"
+description: "A Spotlight-style launcher with inline calculator, unit/currency/timezone conversions, developer tools, port search, and app launching from one hotkey."
+---
+
+The Command Palette is AnyDoor's unified keyboard interface for everything that doesn't need a persistent panel. A single global hotkey summons a floating Spotlight-style window that searches across all installed apps, every built-in command, window layout presets, listening ports, script plugins, and Quicklinks simultaneously. Beyond search, the palette evaluates math expressions, converts units and currencies, transforms developer payloads, and drills into submenus — all inline, without opening a separate window.
+
+## Opening and Dismissing
+
+Press the configured command palette hotkey (set in **Settings → General → Command Palette**) to open the palette. Press the same hotkey again to dismiss it. The palette remembers its last screen position across relaunches, so it always reappears where you left it.
+
+<Tip>
+  The command palette hotkey is stored separately from app-shortcut bindings and uses the same inline hotkey recorder. It participates in conflict detection against all other registered shortcuts.
+</Tip>
+
+## Search Sections
+
+The palette searches all of the following simultaneously as you type, with sticky section headers separating each group:
+
+<CardGroup cols={2}>
+  <Card title="Commands" icon="bolt">
+    All built-in toggles and actions — Keep Awake, Dark Mode, Mute Audio, OCR, Pick Color, Lock Screen, Flush DNS, and more — each shown with its current toggle state.
+  </Card>
+  <Card title="Window Layout" icon="rectangle.split.2x2">
+    Every window arrangement preset: halves, thirds, two-thirds, quarters, center, maximize, and move to next/previous display.
+  </Card>
+  <Card title="Applications" icon="square.grid.2x2">
+    Every installed app found by `InstalledAppsScanner` across `/Applications`, `/System/Applications`, and `~/Applications`. Selecting an app uses the same toggle logic as App Shortcuts.
+  </Card>
+  <Card title="Script Plugins" icon="puzzlepiece">
+    Rows contributed by installed Script Plugins, including searchable second-level lists and paginated markdown detail pages.
+  </Card>
+  <Card title="Quicklinks" icon="link">
+    User-defined web URLs, file paths, app deeplinks, and search templates. Typing a template's keyword and pressing Tab collapses it into a scope badge.
+  </Card>
+  <Card title="Port Manager" icon="network">
+    Every listening port on the system, searchable by port number or process name. Select a port row to drill into options including kill with confirmation.
+  </Card>
+</CardGroup>
+
+## Inline Calculator
+
+Type any mathematical expression and the result appears as a top row immediately — press **Return** to copy it to the clipboard.
+
+```
+2 + 2                  → 4
+(1 + 2) * 3            → 9
+2 ^ 10                 → 1,024
+1234 * 8%              → 98.72
+sqrt(144)              → 12
+sin(pi / 2)            → 1
+log(100)               → 2
+pow(2, 8)              → 256
+```
+
+**Supported operations:**
+- Arithmetic: `+`, `-`, `*`, `/`
+- Parentheses for grouping
+- Powers: `^`
+- Percentage literals: `1234 * 8%` evaluates `8%` as `0.08`
+- Constants: `pi`, `e`
+- Scientific functions: `sqrt`, `sin`, `cos`, `tan`, `log`, `ln`, `pow`, `abs`, `ceil`, `floor` (trigonometric functions take radians)
+
+<Note>
+  Bare numbers are treated as port searches, not calculator input. Prefix with `=` to force evaluation — for example `=8080` computes the number 8080 rather than searching for a process listening on that port.
+</Note>
+
+The auto-detect heuristic checks whether the string contains a binary operator, an opening parenthesis, or a `-` that is not a leading unary minus. Bare numbers and bare constant names bypass the calculator and go straight to port search.
+
+## Inline Unit, Currency, and Timezone Conversions
+
+Type a conversion expression and the answer appears as a top row. Press **Return** to copy.
+
+```
+# Length
+3 ft to m              → 0.9144 m
+
+# Temperature
+72 f to c              → 22.2°C
+
+# Data size
+1 gb to mib            → 953.674 MiB
+
+# Time zones
+3pm tokyo              → local equivalent of 3 PM JST
+9am london to tokyo    → 5 PM JST
+
+# Currency
+100 usd to eur         → ~92.40 EUR  (ECB rate)
+$100 to €              → same
+100 rmb to usd         → colloquial name resolved
+100 yuan = dollar      → = accepted as connector
+```
+
+**Supported conversion categories:**
+
+| Category | Examples |
+|---|---|
+| Length | `ft`, `m`, `km`, `mi`, `cm`, `in`, `yd` |
+| Mass | `kg`, `lb`, `g`, `oz` |
+| Temperature | `f`, `c`, `k` |
+| Data size | `gb`, `mb`, `kb`, `gib`, `mib`, `kib`, `tb`, `tib` |
+| Speed | `mph`, `kph`, `m/s` |
+| Time zones | city names, IANA zone names, abbreviations |
+| Currency | ISO codes, `$` / `€` / `£`, colloquial names (`rmb`, `yuan`, `euro`) |
+
+Currency rates are fetched from the [Frankfurter](https://www.frankfurter.app/) ECB data API and cached daily. The cache is used when offline, so conversions remain available without a network connection. A footer in the currency result row lets you force-refresh the rate table on demand.
+
+## Inline Developer Tools
+
+Type a keyword followed by your payload and the transformed result appears immediately. A Raycast-style scope badge turns the keyword into a pill in the search field — subsequent characters are treated as the payload only, and Backspace on an empty field sheds the badge.
+
+```
+base64 Hello, World!   → SGVsbG8sIFdvcmxkIQ==
+base64 SGVsbG8sIFdvcmxkIQ==  → Hello, World!  (decode, when valid)
+
+url Hello World        → Hello%20World
+url Hello%20World      → Hello World  (decode, when contains escapes)
+
+md5 password           → 5f4dcc3b5aa765d61d8327deb882cf99
+sha1 password          → 5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8
+sha256 password        → 5e884898da28047151d0e56f8dc...
+```
+
+**Auto-detected formats** (no keyword needed):
+
+```
+{"key":"value"}        → pretty-printed JSON / minified JSON (two rows)
+[{"a":1}]              → same for JSON arrays
+1717200000             → 2024-06-01 00:00:00 (local) / UTC / ISO 8601
+1717200000000          → same for 13-digit millisecond epoch
+```
+
+JSON is auto-detected when the input starts with `{` or `[` and is valid JSON. Unix timestamps are auto-detected as exactly 10-digit (seconds) or 13-digit (milliseconds) strings of ASCII digits.
+
+## Port Search
+
+Type a port number (bare integer, without `=`) to search the live `PortScanner` inventory for processes listening on that port. Results show the process name, PID, and protocol. Select a result to open a context menu with a **Kill** action that shows a confirmation dialog before terminating the process.
+
+<Warning>
+  Killing a port's owning process is immediate and irreversible. Ensure you have saved any work in that process before confirming.
+</Warning>
+
+## Hosts Profiles
+
+If the Hosts plugin is installed, type a profile name to toggle it. Matching profile rows appear in search results and display the profile's current active state.
+
+## Second-Level Drill-In Menus
+
+Several command rows open a second-level submenu rather than acting immediately:
+
+| Command | Submenu Contents |
+|---|---|
+| **Keep Awake** | Duration presets (1 hour, 3 hours, until tomorrow, indefinite) |
+| **Scheduled Shutdown** | Delay picker (15 min, 1 hour, 2 hours, custom) |
+| **Brightness** | Per-monitor brightness sliders via DDC/CI |
+| **Hosts** | Named `/etc/hosts` profiles with toggle and edit actions |
+| **Port Manager** | Full port list with flat and process-grouped tree views |
+
+## Overlay Behavior
+
+The palette window is a floating `NSPanel` that:
+
+- Stays above all regular windows but yields to full-screen apps
+- Dismisses on Escape, on clicking outside, or on re-pressing the hotkey
+- Preserves its last screen position in `UserDefaults` across relaunches
+- Uses sticky section headers that remain visible while you scroll through a long section
+- Renders overlay scrollbars that appear on hover without taking up layout space

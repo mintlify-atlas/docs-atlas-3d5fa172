@@ -1,0 +1,106 @@
+---
+title: "Manage /etc/hosts Profiles with AnyDoor"
+sidebarTitle: "Hosts Management"
+description: "Create, switch, and edit named /etc/hosts profiles from a built-in editor — backed by a privileged XPC helper for password-free atomic writes."
+---
+
+AnyDoor's Hosts management feature lets you maintain multiple named `/etc/hosts` profiles and activate them with a single click or command palette entry. It is a **Native Plugin** — the code ships with AnyDoor but the feature must be explicitly installed before it appears in the panel, command palette, or Settings. All your profile data is preserved when the plugin is uninstalled, and reinstalling restores your exact previous state instantly.
+
+## Installing the Plugin
+
+<Steps>
+  <Step title="Open Settings → Plugins">
+    Click the AnyDoor menu bar icon, then choose Settings. Navigate to the **Plugins** tab.
+  </Step>
+  <Step title="Install Hosts Management">
+    Find **Hosts Management** in the Native Plugins list and click **Install**. The panel row, command palette entries, and editor window appear immediately — no relaunch required.
+  </Step>
+  <Step title="Authorize the helper (first write only)">
+    The first time you activate a profile, AnyDoor will prompt you to authorize the privileged LaunchDaemon helper. Approve it once from the System Settings login items sheet that opens. Subsequent writes require no password or prompt.
+  </Step>
+</Steps>
+
+<Note>
+The privileged helper (`dev.bybee.AnyDoor.HostsHelper`) is registered as an `SMAppService` LaunchDaemon running as root. It validates every caller by audit token (closing the PID-recycling TOCTOU window) and checks the code-signing requirement (`anchor apple generic`, Team ID `9VM4RM39R3`, bundle ID `dev.bybee.AnyDoor`) before accepting any write command.
+</Note>
+
+## How Writes Work
+
+When you activate a profile, AnyDoor composes the full `/etc/hosts` content and sends it to the root helper over XPC. The helper writes it atomically:
+
+1. Creates a temporary file in `/etc` (same filesystem as `/etc/hosts`) using `mkstemp`.
+2. Writes all bytes, then calls `fsync` to flush to disk.
+3. Sets ownership to `root:wheel` (`fchown(fd, 0, 0)`) and permissions to `0644` (`fchmod`).
+4. Renames the temp file over `/etc/hosts` — an atomic operation on the same filesystem.
+
+This means `/etc/hosts` is never partially written; readers always see either the old or the new content, never a half-written state.
+
+**Fallback for dev/ad-hoc builds:** When the privileged helper is not installed or the build is not Developer ID-signed, writes fall back to an AppleScript `do shell script … with administrator privileges` prompt. This presents a password dialog on every write. Installing the helper (see above) eliminates this prompt.
+
+## The Managed Block
+
+AnyDoor never touches system-owned content in `/etc/hosts`. It wraps all managed entries in sentinel comments:
+
+```
+# >>> AnyDoor managed block - do not edit below this line >>>
+# --- My Profile Name ---
+127.0.0.1  example.local
+# <<< AnyDoor managed block end <<<
+```
+
+The prefix (everything before the begin marker) and suffix (everything after the end marker) are preserved verbatim on every write. When no profiles are active, the entire managed block — including its sentinel comments — is omitted entirely, leaving `/etc/hosts` indistinguishable from an unmanaged file.
+
+Before AnyDoor writes the managed block for the first time, it backs up the original `/etc/hosts` to a safe location so you can restore it if needed.
+
+## Managing Profiles
+
+Open the Hosts editor window by clicking the **Hosts Manager** row in the menu bar panel or running it from the command palette.
+
+<CardGroup cols={2}>
+  <Card title="Create a profile" icon="plus">
+    Click the **+** button in the profile list sidebar. Give the profile a name and enter its hosts entries in the editor on the right.
+  </Card>
+  <Card title="Activate / deactivate" icon="toggle-on">
+    Toggle the switch next to any profile to activate or deactivate it. Multiple profiles can be active simultaneously; their entries are concatenated in display order inside the managed block.
+  </Card>
+  <Card title="Edit a profile" icon="pencil">
+    Select a profile in the sidebar to open it in the editor. Changes are applied live.
+  </Card>
+  <Card title="Duplicate a profile" icon="copy">
+    Right-click a profile row (or use the context menu) to duplicate it. Useful for creating variations of an existing profile.
+  </Card>
+</CardGroup>
+
+### Context Menu
+
+Right-clicking a profile row in the sidebar opens a context menu with the following actions:
+
+- **Enable / Disable** — toggle activation directly from the list without opening the profile.
+- **Copy** — copies the profile's hosts entries to the clipboard.
+- **Delete** — removes the profile after a confirmation prompt.
+
+### System Hosts
+
+The editor window includes a **System Hosts** section that shows the parts of `/etc/hosts` that AnyDoor does not manage (the prefix and suffix). This section is read-only by default. Click **Edit** to enter edit mode if you need to make manual changes to the system-owned content; AnyDoor will write the updated content using the same privileged path.
+
+## Command Palette Integration
+
+Every profile is searchable in the command palette. Type the profile name to locate it, then press Return to toggle its activation state — the palette row reflects whether the profile is currently active.
+
+## Backup and Sync
+
+Host profiles participate in AnyDoor's backup and config sync:
+
+- **Backup/restore** — profiles and their entries are included in backup snapshots and restored on import.
+- **Config sync** — profiles sync automatically across Macs pointed at the same sync folder or WebDAV directory.
+- **Helper approval** — this is machine-local and never travels in a backup or sync.
+
+## Uninstalling the Plugin
+
+<Warning>
+Uninstalling Hosts Management **does not** deactivate your profiles or modify `/etc/hosts`. Any entries currently in the managed block remain in `/etc/hosts` until you reinstall the plugin and manually deactivate the profiles, or edit `/etc/hosts` directly. The uninstall confirmation dialog makes this explicit.
+</Warning>
+
+Uninstalling removes all UI surfaces (the panel row, command palette entries, editor window, hotkeys, and the helper approval banner) without deleting your profiles from storage. Reinstalling the plugin restores everything exactly as you left it — profiles, activation states, and all — without a relaunch.
+
+The privileged helper daemon is unregistered when no other AnyDoor feature needs it (Scheduled Shutdown's forced-shutdown path shares the same helper). If the unregistration fails, the uninstall is aborted and the plugin remains fully installed.

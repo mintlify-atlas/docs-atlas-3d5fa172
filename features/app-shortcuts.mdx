@@ -1,0 +1,113 @@
+---
+title: "App Shortcuts: Toggle Any macOS App with a Hotkey"
+sidebarTitle: "App Shortcuts"
+description: "Bind a global hotkey to any macOS app — AnyDoor opens it when not running, activates it when backgrounded, and hides it when frontmost."
+---
+
+App Shortcuts are the core of AnyDoor's keyboard-driven workflow. Each binding associates a key combination with an application bundle, and a single press does the right thing depending on the app's current state: it launches the app if it isn't running, brings it to the front if it's in the background, or hides it if it's already the frontmost window. The entire toggle cycle happens without reaching for the mouse, and each shortcut is persisted via SwiftData so it survives relaunches and macOS updates.
+
+## How Shortcuts Work
+
+When you press a registered hotkey, AnyDoor's event tap — installed at the HID level with `.cghidEventTap` — intercepts the key event before it reaches any other application. The `AppSwitcher` service then checks whether the app is already running:
+
+<CardGroup cols={3}>
+  <Card title="Not Running" icon="play">
+    AnyDoor opens the app via `NSWorkspace.openApplication`, which is a privileged Launch Services call that can steal focus even from `.accessory` processes.
+  </Card>
+  <Card title="Backgrounded" icon="arrow-up-right">
+    The running `NSRunningApplication` instance is activated. Because AnyDoor is an accessory app, activation is routed through Launch Services rather than `NSRunningApplication.activate()`, which is silently ignored on macOS 14+ in that context.
+  </Card>
+  <Card title="Frontmost" icon="eye-slash">
+    The running application is hidden via `NSRunningApplication.hide()`, clearing screen space immediately.
+  </Card>
+</CardGroup>
+
+<Note>
+  The CGEvent tap runs at **HID level** (`.cghidEventTap`) and is placed at `.headInsertEventTap`, meaning hotkeys fire before any other app — including full-screen games and virtual machine windows — ever sees the key event. A watchdog timer checks every 2 seconds that the tap is still enabled and restarts it automatically if macOS disables it after a callback budget overrun.
+</Note>
+
+## Adding a Shortcut
+
+<Steps>
+  <Step title="Open Settings">
+    Click the AnyDoor icon in the menu bar and choose **Settings**, then navigate to the **Panel** tab. Existing app shortcuts are listed under the App Shortcuts section.
+  </Step>
+  <Step title="Click the + Button">
+    Press the **+** button at the bottom of the App Shortcuts list to open a new binding editor row.
+  </Step>
+  <Step title="Choose an Application">
+    Click **Select…** to open the Spotlight-style app picker — a searchable floating panel that lists every `.app` bundle found under `/Applications`, `/Applications/Utilities`, `/System/Applications`, `/System/Applications/Utilities`, and `~/Applications`. System apps such as Finder (added as an extra path from `/System/Library/CoreServices/Finder.app`), Calculator, and System Settings from `/System/Applications` are all available.
+
+    Type any part of the app name to filter the list instantly.
+  </Step>
+  <Step title="Record a Hotkey">
+    Click the hotkey field and press your desired key combination. The inline recorder activates live modifier detection — as you hold modifier keys (⌃, ⌥, ⇧, ⌘) their symbols appear before you press the trigger key. The HotkeyService suspends normal hotkey dispatch during recording so existing shortcuts don't fire while you configure a new one.
+  </Step>
+  <Step title="Resolve Any Conflicts">
+    If the chosen combination already belongs to another binding, a conflict prompt appears immediately. Choose a different key combination or remove the conflicting entry before saving.
+  </Step>
+  <Step title="Save">
+    Click **Save**. The new `KeyBinding` record is written to SwiftData and the `HotkeyCoordinator` rebuilds the event tap's snapshot array so the shortcut is live immediately.
+  </Step>
+</Steps>
+
+## Managing Shortcuts
+
+Once saved, shortcuts appear as rows in the App Shortcuts section of the Panel settings tab and as a hoverable submenu in the menu bar panel.
+
+### Reordering
+
+Drag any row by its handle to change the order. Sort position is stored as a `displayOrder: Double` on each `KeyBinding`, so inserts never renumber the whole list. The panel submenu reflects the new order instantly.
+
+### Per-Item Visibility
+
+Each row has a visibility toggle. Hiding an item removes it from the menu bar panel submenu and the command palette's Applications section, but the hotkey remains active. This is useful for shortcuts you trigger entirely by keyboard and never need to see in the panel.
+
+### Enabling and Disabling
+
+The `isEnabled` flag on a `KeyBinding` disarms hotkey dispatch without deleting the binding. Toggle it from the settings row when you need to temporarily park a shortcut.
+
+## Supported Applications
+
+AnyDoor scans the following locations at startup (up to two directory levels deep to cover vendor subfolders like `Setapp/CleanShot X.app`):
+
+```
+/Applications
+/Applications/Utilities
+/System/Applications
+/System/Applications/Utilities
+~/Applications
+/System/Library/CoreServices/Finder.app  (always included)
+```
+
+Any app with a valid `CFBundleIdentifier` in its `Info.plist` appears in the picker. Results are deduplicated by bundle identifier, so symlinked bundles and multi-version installs each appear only once.
+
+<Tip>
+  If an app you install after AnyDoor is launched doesn't appear in the picker, reopen Settings — the scanner runs fresh each time the app picker is summoned.
+</Tip>
+
+## The Hotkey Recorder
+
+The inline recorder is wired directly into the `HotkeyService` event tap:
+
+- **Live modifier preview** — symbols (⌃ ⌥ ⇧ ⌘) appear as you hold modifiers, before pressing the trigger key.
+- **Hyper Key support** — if you have a Hyper Key configured (Caps Lock remapped to ⌃⌥⌘), holding it while recording captures the Hyper modifier flags automatically. The recorder reads `isHyperHeld` from the tap at commit time to avoid a race between the async observer dispatch and the companion keyDown.
+- **Recording mode isolation** — while the recorder is open, the tap enters recording mode: existing shortcuts are suppressed so you can type any combination freely, but the tap stays active to detect the Hyper trigger (which Caps-Lock-remapped keys like F19 can't be observed any other way).
+- **Conflict detection** — the new combination is checked against all existing `KeyBinding` records and the command palette hotkey before the Save button is enabled.
+
+## SwiftData Persistence
+
+Each shortcut is a `KeyBinding` SwiftData model with the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `keyCode` | `Int` | Hardware key code from the CGEvent |
+| `modifierFlags` | `Int` | `NSEvent.ModifierFlags` raw value (⌃⌥⇧⌘ masked) |
+| `appBundleID` | `String` | Used to re-resolve the app path on import |
+| `appName` | `String` | Display name shown in the panel |
+| `appPath` | `String` | Absolute path passed to `NSWorkspace.openApplication` |
+| `isEnabled` | `Bool` | Whether the hotkey is armed |
+| `isVisible` | `Bool` | Whether the row appears in the panel submenu |
+| `displayOrder` | `Double` | Sort weight for drag-to-reorder |
+
+App paths are re-resolved from bundle IDs on config import, so shortcuts survive moving an app or restoring to a different Mac.

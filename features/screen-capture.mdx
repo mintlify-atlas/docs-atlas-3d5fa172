@@ -1,0 +1,180 @@
+---
+title: "Screen Capture, Recording, and Annotation in AnyDoor"
+sidebarTitle: "Screen Capture"
+description: "Region, window, fullscreen, scrolling, and timed capture with a freeze-screen overlay, annotation editor, MOV/MP4/GIF recording, and quick-access overlay."
+---
+
+AnyDoor's screen capture system covers the full lifecycle from a single keyboard shortcut: freeze the screen, make a selection, switch modes on the fly with the attached toolbar, annotate and mark up the result, and share or pin it — all without a separate app. Screen recording is built into the same workflow, producing MOV, MP4, or animated GIF via AVFoundation from a floating control bar that travels with you while you record.
+
+## All-In-One Capture Menu
+
+A single **All-In-One Capture** hotkey freezes the screen and drops a freeze-screen overlay with a pre-populated selection drawn from the last capture region. The attached toolbar lets you switch between capture modes without dismissing the overlay:
+
+- Drag the selection handles to resize, click inside to move, or drag a fresh region from scratch
+- Press the toolbar mode buttons to switch to window, fullscreen, timer, scrolling, or recording
+- Press **Escape** or click outside to cancel without capturing
+
+Individual modes can also be bound to their own separate hotkeys in **Settings → Panel**, so you can jump directly to region capture or timed capture without the mode switcher.
+
+## Capture Modes
+
+| Mode | Description |
+|---|---|
+| **Region** | Draw or adjust a rectangular selection. The frozen backing still is cropped directly in-process — no second screen grab needed. |
+| **Window** | Click any visible window in the picker. AnyDoor grabs the window crisply via `LegacyScreenCapture` without the desktop background. |
+| **Fullscreen** | Captures the entire display. The overlay returns its already-frozen still directly for zero-latency output. |
+| **Timed** | Choose a delay (3, 5, or 10 seconds) and the current selection. The overlay clears first so you can arrange transient UI, then AnyDoor re-grabs the live screen after the countdown. |
+| **Scrolling** | An interactive stitching session for content taller than the screen (see below). |
+| **Recording** | Hands the current selection rectangle to the screen recorder (see below). |
+
+## Freeze-Screen Overlay
+
+The overlay spans all connected displays simultaneously:
+
+- **Crosshair** — a fine crosshair follows the cursor showing precise alignment
+- **Live dimensions** — the selection size in pixels updates as you resize
+- **Magnifier loupe** — a zoomed lens near the cursor helps snap to sub-pixel boundaries
+- **Arrow-key nudge / resize** — use arrow keys to move or resize the selection in 1 px increments; hold Shift for 10 px steps
+- **Last selection reuse** — the overlay restores the previous region automatically, stored in `CaptureSettings.lastRegionRect`
+
+## Scrolling Capture
+
+Scrolling capture records content taller than the visible screen in an interactive CleanShot X-style session:
+
+<Steps>
+  <Step title="Start the Session">
+    From the all-in-one overlay or a dedicated hotkey, select a region and choose **Scrolling**. The overlay and AnyDoor's own windows exit the frame before capture begins.
+  </Step>
+  <Step title="Scroll the Target">
+    Scroll the target content up or down at any speed. `ScrollCaptureEngine` grabs and stitches frames live using overlap-aligned, pixel-exact blending via `ScrollStitchAccumulator`. A growing preview panel shows the accumulated result.
+  </Step>
+  <Step title="Finish or Cancel">
+    Click **Done** to finalize the stitched image or **Cancel** to discard. The session reuses your last region selection, so repeated captures of the same content require no re-selection.
+  </Step>
+</Steps>
+
+<Note>
+  The scrolling capture session's own UI windows are excluded from every frame grab. Only the content behind the selection appears in the output.
+</Note>
+
+## Quick-Access Overlay
+
+After every successful capture, a thumbnail panel docks in the bottom-left corner of the screen with one-click actions:
+
+<CardGroup cols={2}>
+  <Card title="Copy" icon="doc.on.doc">
+    Copy the image to the clipboard for immediate pasting.
+  </Card>
+  <Card title="Save" icon="square.and.arrow.down">
+    Save to the configured output directory using the filename template.
+  </Card>
+  <Card title="Edit" icon="pencil">
+    Open the annotation editor with the capture loaded.
+  </Card>
+  <Card title="Pin" icon="pin">
+    Float the capture as an always-on-top reference window (see Pinning below).
+  </Card>
+  <Card title="OCR" icon="text.viewfinder">
+    Run Vision OCR on the capture and copy the recognized text.
+  </Card>
+  <Card title="Re-capture" icon="arrow.clockwise">
+    Discard and immediately re-enter the capture overlay with the same selection.
+  </Card>
+  <Card title="Delete" icon="trash">
+    Delete the capture from disk and remove it from clipboard history simultaneously.
+  </Card>
+  <Card title="Drag to Share" icon="square.and.arrow.up">
+    Drag the thumbnail directly to another app (Slack, Mail, Finder) as a file drop.
+  </Card>
+</CardGroup>
+
+The overlay timeout is configurable in **Settings → Screenshot** (default: 8 seconds). Set it to 0 to keep the overlay visible until you dismiss it manually.
+
+## Annotation Editor
+
+Open the editor from the quick-access overlay or by binding a **Annotate Last Capture** hotkey. The editor provides a non-destructive layer above the original image:
+
+### Drawing Tools
+
+| Tool | Description |
+|---|---|
+| **Select** | Move or resize existing annotation elements |
+| **Arrow** | Directional arrow pointing from A to B |
+| **Line** | Straight line segment |
+| **Rectangle** | Stroked or filled rectangle |
+| **Ellipse** | Stroked or filled ellipse |
+| **Freehand** | Free-draw path |
+| **Highlighter** | Semi-transparent brush stroke |
+| **Text** | Text label with configurable font size |
+| **Blur** | Gaussian blur over a rectangular region |
+| **Pixelate** | Pixel mosaic over a rectangular region |
+| **Redaction** | Solid filled rectangle for complete redaction |
+| **Counter** | Numbered step bubbles (auto-incrementing labels) |
+| **Crop** | Non-destructive crop — sets output bounds without discarding pixels |
+
+### Styling
+
+Each tool has independent per-tool styling — the style you set for arrows is remembered separately from the style for rectangles:
+
+- **Stroke color** — chosen from a palette of red, orange, yellow, green, blue, black, white, or a custom color picker
+- **Stroke width** — line thickness slider
+- **Fill color** — optional fill for shape tools (`nil` = stroked only)
+- **Font size** — for text and counter tools
+
+### Editing Actions
+
+- **Undo / Redo** — full history for all drawing operations
+- **Export** — copy to clipboard, save to file, or pin as a floating window
+- The editor never modifies the original image; all annotation data is kept as a separate layer
+
+## Screen Recording
+
+AnyDoor records the full display or a selected region via `AVFoundation`:
+
+### Recording Options
+
+| Option | Default | Description |
+|---|---|---|
+| **Format** | MP4 | Output container: MOV, MP4, or animated GIF |
+| **Frame rate** | 30 fps | Clamped between 10 and 60 fps |
+| **Show cursor** | On | Include the cursor in the recording |
+| **Microphone** | Off | Capture microphone audio |
+| **Webcam overlay** | Off | Draggable picture-in-picture camera feed |
+| **Show keystrokes** | Off | On-screen keystroke display during recording |
+
+<Warning>
+  **System audio is not captured.** AnyDoor records microphone input only. Application audio, music, and other system sounds do not appear in recordings.
+</Warning>
+
+### Recording Lifecycle
+
+1. From the all-in-one overlay, select a region and choose **Recording**. The overlay clears and the floating control bar appears.
+2. The control bar shows elapsed time in `M:SS` format (switching to `H:MM:SS` past one hour).
+3. Click **Pause** to freeze recording without ending the session; click **Resume** to continue.
+4. Click **Stop** to finalize. The recording is exported to the chosen format and the file is revealed in Finder.
+
+GIF output is produced by transcoding the captured `.mov` through `RecordingExporter`. MOV output is delivered directly from the capture engine.
+
+## Pinning Captures
+
+Any capture or annotation export can be pinned as an always-on-top floating reference window. Pinned windows:
+
+- Float above all normal application windows
+- Are resizable by dragging the corner
+- Can be closed or re-pinned from the window's title bar controls
+- Persist as references while you work in other apps
+
+## Capture Settings
+
+Configure in **Settings → Screenshot**:
+
+| Setting | Description |
+|---|---|
+| **Save location** | Output directory (default: `~/Pictures/AnyDoor`) |
+| **Filename template** | Supports date tokens, e.g. `Screenshot YYYY-MM-DD at HH.mm.ss` |
+| **Auto-save** | Save every capture to disk automatically (default: on) |
+| **Auto-copy** | Copy every capture to the clipboard automatically (default: on) |
+| **Timer delay** | Default delay for timed captures: 3, 5, or 10 seconds |
+| **Overlay timeout** | Seconds the quick-access overlay stays visible (0 = permanent) |
+| **Recording format** | MOV, MP4, or GIF |
+| **Recording frame rate** | 10–60 fps |

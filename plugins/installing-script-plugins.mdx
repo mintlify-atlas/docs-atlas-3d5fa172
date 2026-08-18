@@ -1,0 +1,109 @@
+---
+title: "Install Script Plugins in AnyDoor"
+sidebarTitle: "Installing Plugins"
+description: "Install third-party Script Plugins in AnyDoor from a zip file or an anydoor:// install link — palette rows appear immediately, no relaunch needed."
+---
+
+Script Plugins extend AnyDoor's command palette with searchable rows, drill-in second-level lists, and paginated markdown detail pages — all authored in TypeScript and run on the system JavaScriptCore inside a capability sandbox. Installing one takes seconds: either pick a zip file from your Downloads folder or click an `anydoor://` install link in your browser. No relaunch is needed; the plugin's palette rows appear immediately after installation.
+
+<Note>
+  Script Plugins surface **only** in the command palette. They add no panel rows to the menu bar panel and no recordable hotkeys. If you need panel rows or global hotkeys, see [Native Plugins](/plugins/native-plugins).
+</Note>
+
+## Example plugins
+
+Two ready-to-install example plugins are attached to every [AnyDoor release](https://github.com/ZingerLittleBee/AnyDoor/releases) as `plugin-*.zip`:
+
+- **plugin-v2ex.zip** — a V2EX browser inside the command palette
+- **plugin-hackernews.zip** — a Hacker News browser inside the command palette
+
+You can install either one right now using the install links below.
+
+## Method 1: Install from a zip file
+
+<Steps>
+  <Step title="Download the plugin zip">
+    Download the plugin package — for example, one of the bundled example plugins:
+
+    - [`plugin-v2ex.zip`](https://github.com/ZingerLittleBee/AnyDoor/releases/latest/download/plugin-v2ex.zip)
+    - [`plugin-hackernews.zip`](https://github.com/ZingerLittleBee/AnyDoor/releases/latest/download/plugin-hackernews.zip)
+
+    You do **not** need to unzip the file. An unzipped package folder works too if you already have one.
+  </Step>
+  <Step title="Open Settings → Plugins">
+    Click the AnyDoor menu bar icon, choose **Settings**, and navigate to the **Plugins** tab.
+  </Step>
+  <Step title="Click Install Script Plugin…">
+    Click the **Install Script Plugin…** button. A file picker opens.
+  </Step>
+  <Step title="Pick the zip file">
+    Navigate to the downloaded zip and select it. AnyDoor handles unpacking automatically — including a wrapping folder inside the archive if one is present.
+  </Step>
+  <Step title="Done — rows appear immediately">
+    The plugin's rows appear in the command palette right away. Open the palette with its global hotkey and search for the plugin's commands to confirm.
+  </Step>
+</Steps>
+
+## Method 2: Install from an install link
+
+An install link is a URL of the form `anydoor://install-plugin?url=<https-zip-url>`. Paste it into your browser's address bar and AnyDoor takes over the rest.
+
+<Warning>
+  Only **HTTPS** package URLs are accepted for install links. HTTP URLs and non-URL values are rejected before any download begins. Never use an install link from an untrusted source.
+</Warning>
+
+<Steps>
+  <Step title="Copy an install link">
+    Copy the `anydoor://` install link for the plugin you want to install. For the bundled example plugins:
+
+    ```
+    anydoor://install-plugin?url=https://github.com/ZingerLittleBee/AnyDoor/releases/latest/download/plugin-v2ex.zip
+    ```
+
+    ```
+    anydoor://install-plugin?url=https://github.com/ZingerLittleBee/AnyDoor/releases/latest/download/plugin-hackernews.zip
+    ```
+  </Step>
+  <Step title="Paste the link into your browser">
+    Paste the link into your browser's address bar and press Return. Your browser will ask whether to hand the link off to AnyDoor — confirm the prompt.
+  </Step>
+  <Step title="AnyDoor downloads the package">
+    AnyDoor downloads the zip from the HTTPS URL. The download is capped at **20 MiB**. A progress indicator appears while the download is in flight.
+  </Step>
+  <Step title="Review the confirmation dialog">
+    AnyDoor shows a confirmation dialog before installing. Review the details:
+
+    - Plugin **name**
+    - Plugin **ID**
+    - Plugin **version**
+    - **Download origin** (the URL the zip was fetched from)
+    - **Declared capabilities** the plugin is requesting
+
+    Confirm only if you trust the source and the requested capabilities look reasonable.
+  </Step>
+  <Step title="Confirm to install">
+    Click **Install**. The plugin's palette rows appear immediately — no relaunch required.
+  </Step>
+</Steps>
+
+## Uninstalling a Script Plugin
+
+Open **Settings → Plugins**, find the Script Plugin in the list, and click **Uninstall**. The plugin's rows disappear from the command palette immediately.
+
+<Note>
+  A Script Plugin's private key-value store is **kept** when you uninstall. If you reinstall the same plugin (same plugin ID), it finds its private data exactly as it left it — any saved state, cached content, or preferences are restored automatically.
+</Note>
+
+## Machine-local state
+
+Script Plugin installation state is **machine-local by design**. The following never travel in config backup or config sync:
+
+- Which Script Plugins are installed
+- Each plugin's private key-value store
+- Developer mode configuration
+
+If you use [Config Sync](/configuration/config-sync) or export a backup, your Script Plugin setup does not transfer to other Macs. You will need to reinstall Script Plugins on each machine individually.
+
+<Tip>
+  Native Plugins (Image Conversion, Hosts Management) **do** travel in backup and sync. If you want your plugin setup to follow you across Macs, prefer Native Plugins for features that are available as such.
+</Tip>

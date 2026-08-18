@@ -1,0 +1,92 @@
+---
+title: "AnyDoor: Keyboard-First macOS Menu Bar Control Center"
+sidebarTitle: "Introduction"
+description: "AnyDoor is a macOS menu bar app that puts every system action, app toggle, and tool one hotkey away — no mouse, no Dock, no friction."
+---
+
+AnyDoor turns your menu bar into a keyboard-first control center for macOS. Bind any key combination to launch and toggle apps, translate text, flip system settings, capture your screen, browse clipboard history, or run custom script plugins — all without leaving the keyboard. A single press opens an app; a second press hides it. That same discipline applies across every feature: one hotkey per action, instantly available system-wide, with no Dock icon in sight. AnyDoor runs as an `.accessory` process, staying completely out of your way until you summon it.
+
+## What You Can Do
+
+<CardGroup cols={2}>
+  <Card title="App Shortcuts" icon="keyboard" href="/features/app-shortcuts">
+    Bind a global hotkey to any app. Opens when idle, activates when
+    backgrounded, hides when frontmost — one key, three behaviors.
+  </Card>
+  <Card title="Command Palette" icon="magnifying-glass" href="/features/command-palette">
+    A Spotlight-style launcher with inline calculator, unit/currency
+    conversions, developer tools, and script plugin commands.
+  </Card>
+  <Card title="Clipboard History" icon="clipboard" href="/features/clipboard-history">
+    A searchable Liquid Glass wall of every text, image, and file you've
+    copied — with OCR, barcode recognition, and per-app exclusions.
+  </Card>
+  <Card title="Screen Capture" icon="camera" href="/features/screen-capture">
+    Region, window, fullscreen, scrolling, and recording capture — all from
+    one freeze-screen overlay with an annotation editor and pin-on-screen.
+  </Card>
+  <Card title="Translation" icon="language" href="/features/translation">
+    Translate typed text, the current selection, or OCR'd screen regions
+    across Apple, Google, DeepL, OpenAI, and more — side by side.
+  </Card>
+  <Card title="Plugins" icon="puzzle-piece" href="/plugins/overview">
+    Native plugins (Image Conversion, Hosts management) and TypeScript
+    script plugins that extend the command palette with custom commands.
+  </Card>
+</CardGroup>
+
+## Key Features at a Glance
+
+Beyond the six core pillars above, AnyDoor ships a comprehensive set of capabilities out of the box:
+
+- **Built-in system toggles** — Keep Awake, Mute Audio, Dark Mode, Hide Desktop Icons, Show Hidden Files, Hide Dock, Auto-hide Menu Bar, Keyboard Lock (cleaning mode)
+- **Built-in actions** — Lock Screen, Display Sleep, Empty Trash, Flush DNS, Restart Finder/Dock, OCR region, Scan QR/barcode, Pick Color
+- **Window layout** — Tile to halves, thirds, quarters, center, or maximize; move windows across displays
+- **External display brightness** — DDC/CI control over VCP `0x10` with an on-screen OSD, for both Apple Silicon and Intel Macs
+- **Hyper Key** — Remap Caps Lock to Control+Option+Command (optionally +Shift) via `hidutil`
+- **Quicklinks** — Custom command-palette entries for URLs, files, app deeplinks, and search templates with `{query}` placeholders
+- **Hosts management** — Edit `/etc/hosts` with named profiles and one-click switching via a privileged XPC helper
+- **Port Manager** — List, search, and inspect every listening port, in flat or process-grouped view
+- **Scheduled shutdown** — Arm a one-shot shutdown with a cancelable warning panel
+- **Config sync** — Sync settings across Macs via any cloud folder or WebDAV directory, no account required
+- **Auto-update** — Sparkle integration with EdDSA-signed appcast and an in-panel update banner
+
+## Architecture
+
+AnyDoor is built entirely in Swift 6.2 and targets macOS 14+. Understanding its architecture helps explain why certain permissions are required and how the pieces fit together.
+
+<AccordionGroup>
+  <Accordion title="CGEvent Tap — Global Hotkey Engine">
+    AnyDoor intercepts keyboard events at HID level using a `.cghidEventTap` — the lowest interception point available to user-space code. This tap fires before any application sees the event, which is what makes hotkeys truly global. A watchdog monitors the tap and restarts it automatically if macOS disables it for exceeding the callback time budget. This is why the **Accessibility** permission is required: without it, macOS will not grant a CGEvent tap.
+  </Accordion>
+  <Accordion title="SwiftData — Persistent State">
+    Key bindings, clipboard history, translation history, plugin configuration, and all user preferences are stored in a SwiftData store that persists across launches. The store path is pinned; both the `swift run` development build and the installed `/Applications/AnyDoor.app` share the same on-disk data, so your configuration survives switching between the two.
+  </Accordion>
+  <Accordion title="AppKit Menu Bar — NSStatusItem + NSPanel">
+    The menu bar icon and the floating panel are built with AppKit's `NSStatusItem` and a custom `NSPanel`, managed by `MenuBarController`. AnyDoor deliberately does not use SwiftUI's `MenuBarExtra` — the AppKit path gives finer control over panel geometry, focus behavior, and the Liquid Glass material. SwiftUI views are hosted inside AppKit windows.
+  </Accordion>
+  <Accordion title="Privileged XPC Helper — /etc/hosts Writes">
+    The Hosts management plugin writes `/etc/hosts` through `AnyDoorHostsHelper`, an `SMAppService` daemon whose identity is verified via code-signature audit token before any write is allowed. If the helper is not installed, the plugin falls back to an administrator-authorized AppleScript.
+  </Accordion>
+  <Accordion title="JavaScriptCore — Script Plugin Runtime">
+    Script plugins are TypeScript packages executed on the system JavaScriptCore engine. Each plugin gets its own serial queue and JSContext. Capability calls declared in the plugin manifest are promise-bridged through a capability host seam; anything not declared is unavailable. A hard watchdog kills runaway scripts that exceed their execution budget.
+  </Accordion>
+</AccordionGroup>
+
+## macOS Requirements
+
+<Note>
+  AnyDoor requires **macOS 14 Sonoma or later** and is built with **Swift 6.2**. Liquid Glass visual effects (the translucent clipboard wall, panel surfaces, and overlays) light up automatically on **macOS 26 Tahoe**; macOS 14–25 fall back to a standard material surface with no loss of functionality.
+</Note>
+
+AnyDoor runs as an `.accessory` application — it has no Dock icon and no app switcher entry. It lives entirely in your menu bar, ready the moment you press a hotkey.
+
+## Required Permissions
+
+| Permission | Why it's needed |
+|---|---|
+| **Accessibility** | Required for the CGEvent tap that intercepts global hotkeys |
+| **Screen Recording** | Required for screen capture and scrolling capture features |
+| **Automation** | Required for AppleScript-backed toggles (Dark Mode, Finder restarts, etc.) |
+
+All three can be granted from **Settings → General** inside AnyDoor, which shows a live status indicator and a one-click request button for each permission.

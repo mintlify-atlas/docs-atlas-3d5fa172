@@ -1,0 +1,87 @@
+---
+title: "Hyper Key: Remap Caps Lock to a Conflict-Free Modifier Layer"
+sidebarTitle: "Hyper Key"
+description: "Remap Caps Lock or any modifier to Control+Option+Command for a dedicated conflict-free hotkey layer, powered by hidutil and a CGEvent tap."
+---
+
+The Hyper Key feature remaps a chosen physical key — Caps Lock, any modifier, or F1–F12 — to a virtual combination of Control + Option + Command (optionally plus Shift). Because no application in the world ships a ⌃⌥⌘ binding by default, the resulting modifier layer is entirely conflict-free: every Hyper+Letter or Hyper+Number combination is available as a global hotkey without colliding with any existing shortcut.
+
+## How It Works
+
+AnyDoor implements Hyper Key in two cooperating layers:
+
+**HID remapping via `hidutil`**
+
+The trigger key's USB HID usage code is remapped to the reserved F19 key (key code 80, USB HID page 0x07 usage 0x6E) using `hidutil property --set '{"UserKeyMapping": […]}'`. F19 is not present on any real Apple keyboard, so it is guaranteed to be otherwise unused. The mapping is stored in `UserDefaults` as a set of `MappingSignature` records so AnyDoor can clean it up after a crash without touching third-party mappings.
+
+**CGEvent tap modifier augmentation**
+
+AnyDoor's CGEvent tap (`.cghidEventTap`) monitors for F19 key events. When F19 goes down, `hyperHeld` is set to `true`. Any keyDown event that arrives while `hyperHeld` is `true` has the hyper modifier mask (⌃⌥⌘, plus ⇧ when Include Shift is enabled) ORed into its flags before the event is passed on. The corresponding F19 keyUp suppresses the raw event so nothing interprets a lone F19 press as a key.
+
+Because the CGEvent tap runs at the HID level, Hyper Key works in every application — including games, terminals, and remote desktop clients.
+
+## Setup
+
+<Steps>
+  <Step title="Open Settings → General">
+    Click the AnyDoor menu bar icon and choose Settings. Select the **General** tab and locate the **Hyper Key** section.
+  </Step>
+  <Step title="Choose a trigger key">
+    Open the trigger picker and select the physical key you want to repurpose. Caps Lock (`⇪`) is the most common choice. Other options include any left or right modifier key (Control, Shift, Option, Command) and F1–F12.
+  </Step>
+  <Step title="Confirm the mapping is live">
+    A **green dot** appears next to the trigger label once `hidutil` has applied the mapping successfully and the CGEvent tap is healthy. A red dot indicates either that the tap is not running (check Accessibility permission) or that `hidutil` returned an error.
+  </Step>
+  <Step title="Configure Quick Press (optional)">
+    When Hyper Key is enabled, a solo tap on the trigger key (no companion key pressed) can do one of three things: **Nothing** (the tap is silently consumed), **Escape** (emits an Escape key event), or **Original key** (emits the key that was remapped, e.g., Caps Lock toggle via `IOHIDPostEvent`). Choose the behavior from the Quick Press picker in the same settings section.
+  </Step>
+  <Step title="Bind your first Hyper hotkey">
+    Open Settings → Panel, click the hotkey field for any item, and press your Hyper trigger together with a letter or number. The recorder renders the combination as **✦Key** (e.g., ✦A). Conflict detection checks these bindings against all other registered hotkeys.
+  </Step>
+</Steps>
+
+## Trigger Key Options
+
+| Category | Keys |
+|----------|------|
+| **Modifier keys** | Caps Lock (⇪), Left Control (⌃), Left Shift (⇧), Left Option (⌥), Left Command (⌘), Right Control (⌃), Right Shift (⇧), Right Option (⌥), Right Command (⌘) |
+| **Function keys** | F1 through F12 |
+| **Disabled** | None (Hyper Key off) |
+
+<Tip>
+Caps Lock is the recommended trigger because it is the least-used key on most keyboards and has no system-level function that conflicts with being remapped. If you rely on Caps Lock for typing in ALL CAPS, set Quick Press to **Original key** to preserve the Caps Lock toggle behavior on a solo tap.
+</Tip>
+
+## Include Shift Option
+
+When **Include Shift** is enabled (the default), the Hyper modifier mask includes ⇧ in addition to ⌃⌥⌘. This doubles the number of available Hyper hotkey slots (✦A vs ✦⇧A) but may conflict with shortcuts in apps that happen to use ⌃⌥⌘⇧.
+
+## Hotkey Display
+
+Hotkeys bound to a Hyper combination are rendered as **✦Key** everywhere in AnyDoor:
+- In the hotkey recorder while pressing the combination.
+- In the panel row's trailing hotkey label.
+- In conflict alert dialogs.
+
+The ✦ symbol (Unicode U+2736, Six Pointed Black Star) is AnyDoor's Hyper modifier glyph, chosen to distinguish it visually from the standard ⌃⌥⌘⇧ characters.
+
+## Safety and Cleanup
+
+AnyDoor takes several precautions to ensure the `hidutil` mapping does not outlive the app:
+
+<CardGroup cols={2}>
+  <Card title="reconcile (safe, no permission needed)" icon="broom">
+    Removes all `hidutil` entries AnyDoor has ever written, regardless of whether a tap is running. Called on startup to clean up any residue left by a previous crash.
+  </Card>
+  <Card title="apply (tap-gated)" icon="play">
+    Writes the new mapping only when the CGEvent tap is healthy. If the tap is not running when you enable Hyper Key, `apply` is deferred until the tap recovers.
+  </Card>
+</CardGroup>
+
+**2-second watchdog:** A repeating `Timer` fires every 2 seconds and checks the CGEvent tap health. If the tap has failed and Hyper Key was active, the mapping is cleared immediately (to avoid a stuck key) and the indicator turns red. When the tap recovers (e.g., after re-granting Accessibility permission), the mapping is automatically re-applied.
+
+**Shutdown cleanup:** On normal app termination, AnyDoor calls `HyperKeyController.clear()` to remove the `hidutil` mapping before the process exits. This means Caps Lock (or your chosen trigger) returns to its normal function as soon as AnyDoor quits.
+
+<Warning>
+If AnyDoor crashes or is force-killed, the `hidutil` mapping may remain until the next launch, when `reconcile` runs. During that window, your trigger key produces F19 key events rather than its normal output. Restarting AnyDoor will always restore normal behavior.
+</Warning>

@@ -1,0 +1,106 @@
+---
+title: "Quicklinks: Custom Command Palette Entries for URLs and Apps"
+sidebarTitle: "Quicklinks"
+description: "User-defined palette entries that open URLs, files, app deeplinks, or search templates with inline arguments — bindable to a keyword or global hotkey."
+---
+
+Quicklinks are user-defined entries in AnyDoor's command palette that open a destination in one keystroke. They cover four distinct types — web URLs, files and folders, app deeplinks, and search templates with a `{query}` placeholder — and integrate deeply with the palette's keyword and badge mechanics. A curated set of common search templates is seeded on first launch so useful destinations are available immediately.
+
+## Link Types
+
+| Type | What it does | Icon source |
+|------|-------------|-------------|
+| **Web URL** | Opens any `http://` or `https://` URL, or a bare hostname (auto-prefixed with `https://`). | Cached web favicon fetched from the domain. |
+| **File / Folder** | Opens a file or folder on disk. The Settings editor offers a native file/folder picker so you never need to type a path. | File or folder metadata (UTType icon). |
+| **App Deeplink** | Passes a custom URL scheme (e.g., `obsidian://`, `raycast://`) to the registered handler via `NSWorkspace.open`. | The deeplink handler app's icon. |
+| **Search Template** | A URL containing the `{query}` placeholder. AnyDoor substitutes the placeholder with your typed argument before opening. | Derived from the target domain's favicon or the Open With app. |
+
+The link type is inferred automatically from what you type into the Link field:
+- Paths starting with `/` or `~/` → File or Folder (resolved against the filesystem).
+- Links containing `{query}` → Search Template.
+- `http://` or `https://` → Web URL.
+- Any other URL scheme → App Deeplink.
+- Bare hostnames (containing a `.` or a port number) → Web URL (auto-prefixed with `https://`).
+
+## Search Templates
+
+Search Templates turn a Quicklink into a lightweight search bar for any service.
+
+**Inline argument:** Type the keyword followed by a space and your query directly in the palette field — e.g., `gh AnyDoor` — and press Return. AnyDoor substitutes `{query}` with `AnyDoor` and opens the result URL.
+
+**Tab to collapse:** After typing the keyword for a Search Template, press **Tab** to collapse the keyword into a rounded badge in the search field. The cursor moves to the right of the badge so you type only the query next. This is particularly useful when the keyword is long or when you want a visual separator between the scope and the query.
+
+**Backspace to shed:** When the query field is empty and a badge is shown, pressing **Backspace** removes the badge and restores the full search field text, letting you switch to a different Quicklink or command.
+
+## Keywords and Hotkeys
+
+Every Quicklink can have both a **keyword** and a **global hotkey**, which behave differently:
+
+<CardGroup cols={2}>
+  <Card title="Keyword" icon="keyboard">
+    Typing the keyword in the command palette jumps directly to the Quicklink (or activates template mode for Search Templates). Keywords are case-insensitive and must be unique across all Quicklinks.
+  </Card>
+  <Card title="Global Hotkey" icon="bolt">
+    For plain links (Web URL, File/Folder, App Deeplink), pressing the hotkey opens the destination immediately without opening the palette. For Search Templates, the hotkey opens the palette in template argument mode, ready for you to type the query.
+  </Card>
+</CardGroup>
+
+## Open With Override
+
+Each Quicklink can pin a specific application to open the destination, overriding the system's default handler. For example, you could open `https://github.com/…` in a specific browser rather than whichever is set as your default.
+
+The pinned app is stored by bundle ID. If that app is no longer installed when the Quicklink is triggered, AnyDoor falls back to the system default handler silently. The Settings editor shows the app's name and icon when a valid Open With app is configured.
+
+## Managing Quicklinks
+
+Open **Settings → Quicklinks** to create, edit, and organize your Quicklinks.
+
+<Steps>
+  <Step title="Create a Quicklink">
+    Click the **+** button. The editor opens with a **Type** picker (Web URL, File/Folder, App Deeplink, Search Template) that adapts the link field hint and shows a native folder/file picker for File/Folder type — so you can navigate to a directory without typing its path.
+  </Step>
+  <Step title="Set a name, keyword, and hotkey">
+    Give the Quicklink a display name (shown in the palette). Optionally add a keyword for instant palette access and a global hotkey for direct invocation.
+  </Step>
+  <Step title="Pin an Open With app (optional)">
+    Click the **Open With** field and choose an application to override the default handler for this link.
+  </Step>
+  <Step title="Reorder">
+    Drag Quicklinks to reorder them. The order determines their position in the command palette list when multiple Quicklinks are visible.
+  </Step>
+  <Step title="Toggle visibility">
+    Use the visibility switch on each row to show or hide a Quicklink in the palette. Hidden Quicklinks are still invocable by hotkey and keyword.
+  </Step>
+</Steps>
+
+## Default Templates
+
+On first launch, AnyDoor seeds the following Search Templates as real, editable Quicklink rows:
+
+| Name | Keyword | Template |
+|------|---------|----------|
+| Google | `g` | `https://www.google.com/search?q={query}` |
+| GitHub | `gh` | `https://github.com/search?q={query}` |
+| YouTube | `yt` | `https://www.youtube.com/results?search_query={query}` |
+| Stack Overflow | `so` | `https://stackoverflow.com/search?q={query}` |
+| npm | `npm` | `https://www.npmjs.com/search?q={query}` |
+| MDN | `mdn` | `https://developer.mozilla.org/en-US/search?q={query}` |
+| Google Translate | `tr` | `https://translate.google.com/?sl=auto&tl=zh-CN&text={query}` |
+| ChatGPT | `gpt` | `https://chatgpt.com/?q={query}` |
+
+These rows are seeded once using fixed UUIDs, so the same preset seeded on two Macs shares one identity when merged via backup or config sync — no duplicates.
+
+<Tip>
+You can edit or delete any of the default templates. If you accidentally delete one and want to restore it, you can recreate it manually using the link from the table above.
+</Tip>
+
+## Backup and Sync
+
+Quicklinks fully participate in AnyDoor's backup and config sync systems:
+
+- **Backup/restore** — all Quicklinks (names, links, keywords, hotkeys, Open With settings, display order, and visibility) are included in backup snapshots and restored on import.
+- **Config sync** — Quicklinks sync automatically across every Mac pointed at the same sync folder or WebDAV directory. Each Mac writes only its own state file; concurrent edits to different items all survive, and deletions propagate everywhere.
+
+<Info>
+The Quicklink configuration (but not the keyword-invocation history) participates in sync. Machine-specific state — such as whether a chosen Open With app is installed on a given Mac — is resolved locally at open time.
+</Info>

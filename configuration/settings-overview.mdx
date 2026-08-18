@@ -1,0 +1,280 @@
+---
+title: "AnyDoor Settings: Configure Every Feature"
+sidebarTitle: "Settings"
+description: "A complete reference for every tab in AnyDoor's Settings window — Panel, Quicklinks, Clipboard, Screenshot, Translation, Sync, Plugins, and General."
+---
+
+AnyDoor's Settings window is the single place to shape every aspect of how the app behaves. Open it by clicking the menu bar icon and choosing **Settings**, or through any in-app prompt. The window is organised into eight tabs; each maps cleanly to one feature area so the setting you need is always where you expect it. Changes apply immediately — there is no separate Save step.
+
+<CardGroup cols={2}>
+  <Card title="Panel" icon="rectangle.grid.1x2" href="/configuration/settings-overview#panel">
+    Reorder and toggle visibility for every item in the menu bar panel. Set per-item hotkeys with the inline recorder.
+  </Card>
+  <Card title="Quicklinks" icon="link" href="/configuration/settings-overview#quicklinks">
+    Create and edit command-palette entries that open URLs, files, apps, or search templates.
+  </Card>
+  <Card title="Clipboard" icon="clipboard" href="/configuration/settings-overview#clipboard">
+    Control history monitoring, copy-only capture, retention, per-source exclusions, and history wipe.
+  </Card>
+  <Card title="Screenshot" icon="camera" href="/configuration/settings-overview#screenshot">
+    Choose save location, filename template, auto-save/copy, timer presets, overlay timeout, and recording options.
+  </Card>
+  <Card title="Translation" icon="globe" href="/configuration/settings-overview#translation">
+    Set target languages, auto-speak, provider ordering, API keys, and language-pack downloads.
+  </Card>
+  <Card title="Sync" icon="arrow.triangle.2.circlepath" href="/configuration/config-sync">
+    Enable cloud-drive or WebDAV sync and manage backup export/import.
+  </Card>
+  <Card title="Plugins" icon="puzzlepiece.extension" href="/configuration/settings-overview#plugins">
+    Install or uninstall native plugins, sideload script plugin packages, and manage developer mode.
+  </Card>
+  <Card title="General" icon="gearshape" href="/configuration/settings-overview#general">
+    Launch at login, language, menu bar icon, Hyper Key, command palette hotkey, permissions, and auto-update.
+  </Card>
+</CardGroup>
+
+---
+
+## Panel
+
+The Panel tab is the control centre for what appears in your menu bar panel and in what order. It presents every enabled item — built-in toggles, actions, submenus, and your app shortcuts — as a live reorderable list.
+
+### Edit mode
+
+Click the **Edit** button in the top-right corner of the tab to enter edit mode. In edit mode, three affordances appear on each row:
+
+- **Drag handle** (⋮⋮) on the far left — grab it to reorder the item within its group.
+- **Visibility checkbox** — uncheck to hide the item from the panel without removing it.
+- **Delete button** (✕) on the far right — available for app shortcuts; removes the binding.
+
+Click **Done** to leave edit mode. All changes are applied live.
+
+### Drag-to-reorder
+
+Reordering works at two levels:
+
+- **Top-level items** — drag any built-in toggle, action, or submenu to change the order of the main panel list.
+- **App-shortcut children** — the App Shortcuts group has its own child list; drag children within that group independently of the parent row.
+- **Window-layout children** — Window Layout arrangement buttons are also independently reorderable within their submenu.
+
+Drop targets are shown by a live accent-colour insertion line between rows. The drag is confined to the same group — a top-level item cannot be dragged into the App Shortcuts children.
+
+### Hotkey recorder
+
+Every item that supports a global hotkey shows an inline recorder on its row. Click the recorder field and press your desired key combination; AnyDoor detects modifiers live as you hold them. If the combination is already claimed by another item, a conflict prompt lets you either replace the existing binding or cancel. Clear a binding by pressing Delete/Backspace while the recorder is focused.
+
+Submenus (App Shortcuts, Window Layout) and brightness-control rows do not show a row-level recorder; their children each have their own.
+
+### Type badges
+
+Each row carries a small badge label indicating its kind:
+
+| Badge | Meaning |
+|---|---|
+| `toggle` | A stateful on/off item (Keep Awake, Mute, Dark Mode, etc.) |
+| `action` | A one-shot action (Lock Screen, OCR, Empty Trash, etc.) |
+| `submenu` | A parent that opens a child panel on hover (App Shortcuts, Window Layout, Port Manager) |
+
+---
+
+## Quicklinks
+
+The Quicklinks tab manages your custom command-palette entries. Each Quicklink appears in the Command Palette and can optionally be bound to a global hotkey for direct invocation.
+
+### Creating and editing entries
+
+Click **+** to add a new Quicklink. The editor presents:
+
+- **Name** — the display label shown in the palette.
+- **Type picker** — choose the kind of link: **URL**, **File/Folder**, **App Deeplink**, or **Search Template**. The field hint adapts to the chosen type; the File/Folder type offers a native folder/file picker so you do not have to type a path.
+- **Link / Target** — the URL, path, deeplink URI, or search-template string (use `{query}` as the placeholder for search templates).
+- **Keyword** — a short word that opens the entry directly from the palette; search templates additionally accept a Tab-press to activate argument mode.
+- **Open With** — pin a specific app to override the system default handler. The icon derives from the pinned app; if that app is removed, AnyDoor falls back to the system default.
+- **Hotkey** — an optional global hotkey. Plain links open immediately on press; search templates enter argument mode in the palette.
+- **Visibility** — toggle to show or hide the entry without deleting it.
+
+Click a row to edit it. Drag rows by their handle to reorder them.
+
+### Seeded templates
+
+AnyDoor seeds a default set of common search templates on first launch: Google, GitHub, YouTube, Stack Overflow, npm, MDN, Google Translate, and ChatGPT. You can edit, reorder, hide, or delete these like any other entry.
+
+---
+
+## Clipboard
+
+The Clipboard tab controls AnyDoor's pasteboard history watcher.
+
+- **History monitoring** — master toggle. When off, no new items are recorded; existing history is preserved.
+- **Copy-only capture** — when enabled, only explicit copy actions (⌘C) are recorded; items written to the pasteboard programmatically by other apps are ignored.
+- **Retention window** — how long items stay in history before automatic pruning. Older items beyond the window are removed on the next prune pass.
+- **Per-source exclusions** — add any app (by display name or bundle ID) to the exclusion list. Items copied from an excluded app are silently skipped. Exclusions travel with config backups and sync.
+- **Clear all history** — permanently wipes every item from clipboard history. Clipboard history items deleted from the quick-access overlay are also removed from this store.
+
+<Note>
+Per-source exclusions are the recommended way to keep password-manager entries out of clipboard history. Add your password manager's app name once and it is excluded across all devices when sync or backup is in use.
+</Note>
+
+---
+
+## Screenshot
+
+The Screenshot tab configures still-capture and screen-recording behaviour.
+
+### Still capture
+
+- **Save location** — the directory where captured images are saved. Click **Choose…** to pick a folder.
+- **Filename template** — a naming pattern for saved files. Supports date/time placeholders.
+- **Auto-save** — automatically save every capture to the save location without prompting.
+- **Auto-copy** — automatically copy the capture to the clipboard after saving.
+- **Timer-delay presets** — choose from 3, 5, or 10-second delays for timed capture.
+- **Quick-access overlay timeout** — how long the post-capture thumbnail overlay stays visible before fading. Set to 0 to disable the overlay.
+- **Capture sound** — toggle the shutter sound that plays on capture.
+
+### Recording options
+
+- **Frame rate** — the target frame rate for screen recordings (affects file size and playback smoothness).
+- **Cursor capture** — whether to include the mouse cursor in recordings.
+- **Microphone audio** — capture microphone audio alongside the recording (system/application audio is not captured).
+- **Webcam overlay** — a draggable webcam picture-in-picture window overlay during recording.
+
+---
+
+## Translation
+
+The Translation tab configures the translation feature and all its providers.
+
+- **Target language** — the primary language AnyDoor translates into. If source and target match, AnyDoor uses the second target language automatically.
+- **Second target language** — the automatic fallback when source and primary target are the same.
+- **Auto-speak** — when enabled, AnyDoor reads aloud the first successful translation result using text-to-speech.
+- **History retention** — how long translation runs are kept. Set a shorter period to save storage.
+- **Clear translation history** — wipe all saved translation runs.
+
+### Service ordering and setup
+
+AnyDoor supports running multiple translation providers side by side. The Translation tab lists every configured provider with a drag handle to set the display order.
+
+Available providers and their setup:
+
+| Provider | Setup |
+|---|---|
+| Apple (on-device) | No API key. Tap **Download** to fetch required language packs from Apple. Available on supported macOS versions. |
+| Google Translate | Paste your Google Cloud Translation API key. |
+| Bing Translator | Paste your Microsoft Translator subscription key. |
+| DeepL | Paste your DeepL API key (free or Pro). |
+| DeepLX | Enter the self-hosted DeepLX endpoint URL. |
+| OpenAI | Enter the API key and optionally a custom base URL. Supports any OpenAI-compatible endpoint. |
+| DeepSeek, Qwen, Gemini, Kimi, GLM, OpenRouter, Ollama | Each follows the same pattern: API key plus optional endpoint override. |
+
+<Note>
+API keys are stored in the macOS Keychain and never leave the machine. They are excluded from backups and config sync.
+</Note>
+
+Each provider row exposes a **manual-on-expand** mode that prevents the provider from running automatically — results only appear when you manually expand it.
+
+### Apple language packs
+
+The Translation tab includes a **Download Language Packs** section for Apple's on-device translation engine. Language packs are downloaded from Apple servers and stored locally; once downloaded, Apple translation works entirely offline.
+
+---
+
+## Sync
+
+The Sync tab is split into two sections: **Config Sync** for continuous multi-Mac convergence, and **Backup & Restore** for one-shot migration.
+
+For full documentation of Config Sync — including what syncs, what never syncs, the CRDT merge semantics, WebDAV setup, and troubleshooting — see the [Config Sync](/configuration/config-sync) page.
+
+For Backup & Restore — what is included in a snapshot, import merge behaviour, and when to use backup versus sync — see the [Backup & Restore](/configuration/backup-restore) page.
+
+---
+
+## Plugins
+
+The Plugins tab manages both kinds of AnyDoor plugins.
+
+### Native plugins
+
+Native plugins ship inside the app binary. The Plugins tab lists every available native plugin with its current install state:
+
+- **Install** — makes the plugin's panel rows, palette commands, hotkeys, and settings appear immediately. No download or relaunch required.
+- **Uninstall** — removes every surface for the plugin but preserves its user data (SwiftData rows, preferences, recorded hotkeys). Reinstalling restores everything without a relaunch.
+
+Currently available native plugins:
+
+| Plugin | What it adds |
+|---|---|
+| Image Conversion | A dedicated workspace window for format conversion and target-size compression |
+| Hosts Management | A built-in editor for `/etc/hosts` with multiple named profiles and one-click switching |
+
+### Script plugins
+
+Script plugins are TypeScript packages you install yourself. They extend the Command Palette with searchable rows, drill-in lists, and markdown detail pages.
+
+- **Install Script Plugin…** — opens a file picker; select a `.zip` or an unzipped package folder. The plugin appears in the palette immediately.
+- **Install via link** — paste an `anydoor://install-plugin?url=<https-zip-url>` link into your browser. AnyDoor shows a confirmation with the plugin's name, version, download origin, and declared capabilities before installing. Only `https` package URLs are accepted.
+- **Uninstall** — removes the plugin from the palette. Its private store data is retained and restored on reinstall.
+
+### Developer mode
+
+Enable **Developer Mode** to register a local directory as a Dev Plugin loaded in place. Run your bundler in watch mode; every build reaches the palette within seconds — no reinstall, no relaunch. Dev Plugins surface full error messages and stack traces, and their contexts are inspectable with Safari's Web Inspector.
+
+<Warning>
+Script Plugins are machine-local by design. Install state, private stores, and developer mode never travel in backup or config sync.
+</Warning>
+
+---
+
+## General
+
+The General tab collects app-wide preferences that do not belong to a specific feature.
+
+### Launch & Language
+
+- **Launch at login** — registers AnyDoor with `SMAppService` so it starts automatically when you log in.
+- **Language** — override the app language independently of your system locale. Options: System, English, 简体中文.
+
+### Menu bar icon
+
+- **Show icon** — toggle the menu bar icon visibility. When hidden, the panel is still accessible via the Command Palette or any configured hotkey.
+- **Icon style** — choose from several SF Symbols icon options for the menu bar status item.
+
+### Hyper Key
+
+The Hyper Key section remaps a physical key (typically Caps Lock) to a compound modifier via `hidutil`. Configuration options:
+
+- **Trigger** — the key to remap. Choose from Caps Lock or leave set to None to disable Hyper Key.
+- **Modifier combination** — Control + Option + Command by default; enable **Include Shift** to add Shift (⌃⌥⇧⌘).
+- **Quick press action** — what happens on a quick tap of the trigger key without a chord: None, emit Escape, or emit the original key.
+
+A green dot appears next to the label when the Hyper Key mapping is currently active.
+
+### Command Palette
+
+- **Hotkey** — the global shortcut that opens the Command Palette. Click the recorder field and press your combination.
+
+### Scheduled Shutdown
+
+- **Forced shutdown** — when enabled, shutdown is executed through the privileged helper; when disabled, a graceful System Events call is used.
+- **Warning lead time** — how many seconds before the scheduled time a cancellable warning panel appears.
+- **Default duration** — the pre-filled delay (in minutes) shown when arming a shutdown from the palette.
+
+### Permissions
+
+The Permissions section shows the live status of the three macOS permissions AnyDoor may need, each with a one-click request button:
+
+- **Accessibility** — required for global hotkeys (CGEvent tap) and window layout (AX API). A green check mark appears when granted.
+- **Automation** — required for AppleScript-backed toggles (Dark Mode, Hide Dock, etc.). macOS prompts on first use.
+- **Screen Recording** — required for screen capture, recording, OCR, QR scan, Color Picker, and Screenshot Translate.
+
+See [Permissions](/configuration/permissions) for full details on each permission and how to grant it.
+
+### Getting Started
+
+Opens the onboarding window, which walks through initial setup. Useful if you skipped it on first launch or want a refresher.
+
+### Updates
+
+- **Automatic checks** — enable or disable Sparkle's periodic update checks.
+- **Beta updates** — opt into pre-release builds.
+- **Check Now** — trigger an immediate update check.
+- **Current version** — displays the installed `CFBundleShortVersionString`.

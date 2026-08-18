@@ -1,0 +1,134 @@
+---
+title: "Backup and Restore AnyDoor Configuration"
+sidebarTitle: "Backup & Restore"
+description: "Export a versioned JSON snapshot of your AnyDoor settings and import it on another Mac. Covers what is included, merge behaviour, and plugin lifecycle on import."
+---
+
+AnyDoor's Backup & Restore feature produces a versioned JSON snapshot of your configuration — a single file you can save, share, or archive. Import it on another Mac to reproduce your full setup: app shortcuts, built-in preferences, Quicklinks, settings, and the installed plugin set all come along, and changes take effect immediately without a relaunch.
+
+Backup & Restore is found in **Settings → Sync → Backup & Restore**. It is a one-shot tool: export once, import once. For continuous day-to-day convergence across multiple Macs, use [Config Sync](/configuration/config-sync) instead.
+
+<Note>
+Backup is for migration and sharing; Config Sync is for continuous multi-Mac convergence. They are independent: backup works whether or not sync is enabled, and the two flows do not interfere with each other.
+</Note>
+
+---
+
+## Exporting a backup
+
+<Steps>
+  <Step title="Open Settings → Sync">
+    Click the menu bar icon, choose **Settings**, and navigate to the **Sync** tab. The **Backup & Restore** section is at the bottom.
+  </Step>
+  <Step title="Click Export">
+    Click the **Export** button. A standard save panel appears with `AnyDoor-Backup.json` pre-filled as the filename.
+  </Step>
+  <Step title="Choose a save location">
+    Pick any location — your Downloads folder, a cloud drive, an external drive, or a USB stick — and click **Save**. AnyDoor writes a pretty-printed, sorted JSON snapshot immediately.
+  </Step>
+</Steps>
+
+The snapshot is a plain JSON file versioned with a `schemaVersion` field. It records the time of export, the AnyDoor version that produced it, and the device name for reference.
+
+---
+
+## What is included in a backup
+
+| Category | Details |
+|---|---|
+| **App shortcuts** | All `KeyBinding` records: key code, modifier flags, app bundle ID, app name, enabled/visible state, display order |
+| **Built-in preferences** | All `BuiltinPreference` records: visibility, display order, per-item hotkey (key code + modifiers) |
+| **Quicklinks** | All entries: name, link target, keyword, Open With bundle ID, hotkey, visibility, display order, creation date |
+| **Portable settings** | The full `SyncSettingsRegistry` whitelist: menu bar icon, Command Palette hotkey, language, Hyper Key config, scheduled shutdown settings, clipboard settings, capture settings, translation settings (target languages, service definitions and ordering, auto-speak), Native Plugin install set |
+
+---
+
+## What is NOT included in a backup
+
+| Excluded | Reason |
+|---|---|
+| Clipboard history | Machine-local ephemeral data |
+| Translation history | Machine-local ephemeral data |
+| API keys | Stored in Keychain; never leave the machine |
+| `hyperKey.ownedSignatures` | Machine-specific identity |
+| `PortInventory.viewMode` | Machine-specific UI preference |
+| Script Plugin install state | Machine-local by design |
+| Script Plugin private stores | Machine-local by design |
+| Developer mode state | Machine-local by design |
+| Sync configuration | The sync folder/WebDAV choice is machine-local |
+
+---
+
+## Importing a backup
+
+<Steps>
+  <Step title="Open Settings → Sync">
+    Navigate to **Settings → Sync → Backup & Restore**.
+  </Step>
+  <Step title="Click Import">
+    Click the **Import** button. A standard open panel appears filtered to `.json` files.
+  </Step>
+  <Step title="Select the backup file">
+    Choose the `AnyDoor-Backup.json` file (or any AnyDoor backup snapshot) and click **Open**.
+  </Step>
+  <Step title="Wait for the import to complete">
+    AnyDoor merges the snapshot into local state and reconciles every live subsystem. The status line shows a summary on success: number of shortcuts updated/inserted, preferences updated, and Quicklinks updated/inserted.
+  </Step>
+</Steps>
+
+---
+
+## Merge behaviour
+
+Import does not overwrite your entire configuration — it merges per key, with imported values winning over existing ones. Local-only rows are preserved.
+
+| Data type | Merge key | Behaviour |
+|---|---|---|
+| App shortcuts | `appBundleID` | Imported row updates the matching local row; inserts a new row if no local match exists |
+| Built-in preferences | `itemKey` | Updates the matching local preference; unknown item keys are silently skipped (the local catalog is authoritative for which items exist) |
+| Quicklinks | Row `id` (UUID) | Imported row updates or inserts by stable ID; a local row with the same keyword as an imported row has its keyword cleared to avoid palette collisions |
+| Settings | UserDefaults key | Imported values write through the `SyncSettingsRegistry` whitelist; keys outside the whitelist are ignored |
+
+**App path resolution:** app shortcuts in the snapshot carry bundle IDs, not paths. On import, AnyDoor resolves each bundle ID to the current app path via `NSWorkspace`, so the binding works correctly even if the app is installed in a different location on the target Mac.
+
+---
+
+## Effect on live subsystems after import
+
+After a successful import, AnyDoor reconciles every subsystem that has live state derived from settings or data. This happens automatically — no relaunch required:
+
+- **Command Palette hotkey** — reloaded from defaults; takes effect immediately.
+- **Language** — applied; the UI switches to the imported language preference.
+- **Menu bar icon** — updated to the imported style.
+- **Hyper Key** — mapping re-applied via `hidutil`.
+- **Scheduled shutdown** — timer reloaded from imported settings.
+- **Capture settings** — reloaded.
+- **Translation settings** — reloaded.
+- **Clipboard tags** — reloaded; unknown tag IDs that may have been removed are swept from history items.
+- **Quicklinks** — palette entries rebuilt.
+- **Panel** — rebuilt from imported preferences.
+- **Hotkeys** — coordinator refreshed; all imported key bindings become active.
+
+---
+
+## Plugin lifecycle on import
+
+The installed Native Plugin set travels in the backup as a list of plugin IDs. On import, AnyDoor runs the real install/uninstall lifecycle to match the snapshot:
+
+- Plugins in the snapshot that are not installed locally are **installed**.
+- Plugins installed locally that are absent from the snapshot are **uninstalled**.
+- The full lifecycle runs (panel rows, palette commands, hotkeys appear or disappear).
+
+If part of the plugin reconciliation fails — for example, a plugin cannot deactivate cleanly — AnyDoor surfaces a `PluginImportReconciliationError` and the status line shows a partial-failure message. Settings and other data are still fully applied; only the affected plugin's state may be inconsistent.
+
+---
+
+## When to use backup vs. config sync
+
+| Situation | Use |
+|---|---|
+| Moving to a new Mac (one-time) | Backup & Restore |
+| Sharing your configuration with a colleague | Backup & Restore |
+| Archiving your configuration before a major change | Backup & Restore |
+| Keeping two or more Macs in sync day-to-day | [Config Sync](/configuration/config-sync) |
+| Recovering from accidental changes | Backup & Restore (if you have a recent export) |

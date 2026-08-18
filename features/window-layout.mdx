@@ -1,0 +1,90 @@
+---
+title: "Window Layout Tiling and Multi-Display Management"
+sidebarTitle: "Window Layout"
+description: "Tile the focused window to halves, thirds, quarters, or full screen, and move it between displays — all from bindable hotkeys in AnyDoor."
+---
+
+AnyDoor's Window Layout feature lets you tile or reposition the currently focused window using the macOS Accessibility API, without any additional software. Every arrangement is independently bindable to a global hotkey, accessible from the Window Layout submenu in the menu bar panel, and runnable from the command palette — making keyboard-driven window management a first-class part of your workflow.
+
+## How It Works
+
+When you trigger a layout action, AnyDoor reads the focused window's current frame using `kAXFocusedWindowAttribute` on the frontmost application's `AXUIElement`, then writes the target position and size via `kAXPositionAttribute` and `kAXSizeAttribute`. The service runs on the main thread (required for `NSWorkspace.shared.frontmostApplication` and `NSScreen.screens` in Swift 6 strict concurrency).
+
+Position is written before size to avoid a transient frame where the new position lands the old size off the target display, which can occur with certain Catalyst windows.
+
+<Note>
+Window Layout requires Accessibility permission. AnyDoor will prompt you to grant it from System Settings → Privacy & Security → Accessibility the first time a layout action is triggered without permission. The permission status is also visible (with a one-click request button) in Settings → General.
+</Note>
+
+## All Layout Actions
+
+| Action | Description |
+|--------|-------------|
+| **Left Half** | Fills the left 50% of the screen's visible area (Dock and menu bar excluded). Uses `floor(width / 2)` to keep halves equal-width at odd pixel counts. |
+| **Right Half** | Fills the right 50% of the visible area, aligned to `visibleFrame.maxX`. |
+| **Top Half** | Fills the top 50% of the visible height. |
+| **Bottom Half** | Fills the bottom 50% of the visible height, aligned to `visibleFrame.maxY`. |
+| **Maximize** | Expands the window to the full visible area of its current screen. |
+| **Center** | Centers the window at its current size; oversized windows are clamped to the visible area first. |
+| **Left Third** | Fills the leftmost third (`floor(width / 3)`). |
+| **Center Third** | Fills the center third; absorbs the rounding remainder so Left + Center + Right tile seamlessly. |
+| **Right Third** | Fills the rightmost third, aligned to `visibleFrame.maxX`. |
+| **Left Two-Thirds** | Fills the left two-thirds (`floor(width * 2 / 3)`). |
+| **Right Two-Thirds** | Fills the right two-thirds, aligned to `visibleFrame.maxX`. |
+| **Top-Left Quarter** | Fills the top-left quadrant (`floor(width / 2)` × `floor(height / 2)`). |
+| **Top-Right Quarter** | Fills the top-right quadrant. |
+| **Bottom-Left Quarter** | Fills the bottom-left quadrant. |
+| **Bottom-Right Quarter** | Fills the bottom-right quadrant. |
+| **Move to Next Display** | Remaps the window proportionally onto the next display (ordered left-to-right, ties by Y). Wraps around from the last display to the first. |
+| **Move to Previous Display** | Remaps onto the previous display with the same wrap-around logic. |
+
+### Multi-Display Moves
+
+When moving between displays, AnyDoor preserves the window's relative position and relative size within the visible area of the destination screen. For example, a window that fills the right 60% of a 27-inch monitor and sits at 30% from the top will land in the equivalent position on the target display — clamped to stay fully within the destination's visible frame.
+
+Display ordering is determined by `visibleFrame.minX` (left-to-right), with ties broken by `minY`. The index arithmetic uses modular wrap-around so Move to Next Display from the last monitor brings the window to the first, and Move to Previous Display from the first brings it to the last.
+
+<Warning>
+Move to Next / Previous Display throws a `singleDisplay` error (surfaced as a toast) when only one display is connected. Ensure a second display is attached before binding this action to a hotkey.
+</Warning>
+
+## Failure Toasts
+
+Every error from a layout action is surfaced as a toast at the top of the screen. The possible failure conditions are:
+
+<AccordionGroup>
+  <Accordion title="Missing Accessibility Permission">
+    AnyDoor does not have Accessibility permission. Open Settings → General and click the permission button to request it, then try the action again.
+  </Accordion>
+  <Accordion title="No Frontmost Application">
+    No application is currently frontmost (e.g., the desktop itself is focused). Click an app window first.
+  </Accordion>
+  <Accordion title="No Focused Window">
+    The frontmost application exists but has no focused window (e.g., Finder with the desktop selected). Click a document window in the app.
+  </Accordion>
+  <Accordion title="Full-Screen Window Not Supported">
+    The focused window is in macOS full-screen mode (`AXFullScreen = true`). Exit full-screen first with the green traffic-light button or ⌃⌘F.
+  </Accordion>
+  <Accordion title="Single Display">
+    Move to Next/Previous Display requires at least two connected displays.
+  </Accordion>
+</AccordionGroup>
+
+## Configuration
+
+<Steps>
+  <Step title="Open Settings → Panel">
+    Click the AnyDoor menu bar icon, then click the gear icon or press the Settings hotkey.
+  </Step>
+  <Step title="Expand the Window Layout row">
+    Find the **Window Layout** item in the panel list. Click the disclosure triangle to expand its children — each layout action appears as a child row.
+  </Step>
+  <Step title="Bind individual hotkeys">
+    Click the hotkey field next to any layout action row and press your desired key combination. Each action is independently bindable; you can assign hotkeys to just the actions you use most and leave the rest unbound.
+  </Step>
+  <Step title="Reorder or hide actions">
+    Drag rows to reorder them within the Window Layout submenu. Toggle the visibility switch to hide actions you do not use from the panel submenu (hotkeys still work even when the row is hidden).
+  </Step>
+</Steps>
+
+The Window Layout submenu in the menu bar panel lists every action that has been made visible, with its hotkey shown on the trailing edge of each row. All actions are also discoverable and runnable from the command palette.

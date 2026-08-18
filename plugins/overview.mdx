@@ -1,0 +1,54 @@
+---
+title: "AnyDoor Plugins: Extend the App with Native and Script Plugins"
+sidebarTitle: "Overview"
+description: "AnyDoor's plugin system adds optional features through two kinds of plugins: first-party Native Plugins and user-installed TypeScript Script Plugins."
+---
+
+AnyDoor's optional features are organized as plugins — discrete units that can be installed or uninstalled independently from **Settings → Plugins**. Two distinct kinds exist: **Native Plugins**, which are first-party feature modules that ship inside the app binary and are toggled on or off logically, and **Script Plugins**, which are third-party TypeScript packages you install yourself that run in a capability sandbox and extend the command palette. Both kinds share one fundamental rule: an uninstalled plugin is completely invisible everywhere — no panel rows, no palette commands, no hotkeys, no settings surfaces — yet its user data is always retained, so reinstalling restores the plugin exactly as you left it without requiring a relaunch.
+
+<CardGroup cols={2}>
+  <Card title="Native Plugins" icon="puzzle-piece" href="/plugins/native-plugins">
+    First-party feature modules — Image Conversion and Hosts Management — that ship in the app binary and toggle on and off from Settings.
+  </Card>
+  <Card title="Installing Script Plugins" icon="download" href="/plugins/installing-script-plugins">
+    Install third-party TypeScript plugins from a zip file or an `anydoor://install-plugin` link to extend the command palette.
+  </Card>
+</CardGroup>
+
+## Two kinds of plugins
+
+### Native Plugins
+
+Native Plugin code always ships with the app; "install" is a logical state, never a download. When you install a Native Plugin its panel rows, palette commands, hotkeys, and settings surfaces appear immediately. When you uninstall one, every surface disappears but the plugin's SwiftData rows, preferences, and recorded hotkeys are kept intact. The two Native Plugins available today are:
+
+- **Image Conversion** — a full workspace window for converting and compressing images across ten formats, bindable to a global hotkey.
+- **Hosts Management** — a multi-profile `/etc/hosts` editor with one-click profile switching, backed by a privileged XPC helper.
+
+### Script Plugins
+
+A Script Plugin is a folder or zip archive containing a manifest and a single pure-JavaScript bundle. It runs on the system JavaScriptCore — AnyDoor bundles no JS runtime — in one isolated context per plugin, so a broken plugin never stalls another. Script Plugins contribute searchable rows, drill-in second-level lists, and paginated markdown detail pages to the **command palette only**. They add no panel rows and no recordable hotkeys.
+
+Every Script Plugin declares the capabilities it needs in its manifest; an undeclared capability simply does not exist in its JavaScript context. Failures are logged per plugin at `~/Library/Application Support/dev.bybee.AnyDoor/ScriptPlugins/logs/<id>.log`.
+
+## Comparison
+
+| | Native Plugins | Script Plugins |
+|---|---|---|
+| **Distribution** | Ship inside the app binary | User-installed zip or install link |
+| **Authoring language** | Swift (first-party only) | TypeScript, compiled to a JS bundle |
+| **Runtime** | Native Swift/AppKit | System JavaScriptCore, one isolated context per plugin |
+| **Panel rows** | ✅ Yes | ❌ No |
+| **Command palette rows** | ✅ Yes | ✅ Yes |
+| **Recordable hotkeys** | ✅ Yes | ❌ No |
+| **Capability sandbox** | N/A | ✅ Declared in manifest; undeclared APIs absent |
+| **Travels in backup / sync** | ✅ Installed set syncs | ❌ Machine-local only |
+| **Install mechanism** | Settings → Plugins toggle | Zip file or `anydoor://install-plugin` link |
+| **User data on uninstall** | Retained; restored on reinstall | Retained; restored on reinstall |
+
+## Managing plugins
+
+All plugin management happens in one place: **Settings → Plugins**. From there you can install or uninstall Native Plugins, sideload Script Plugin packages, browse installed Script Plugins, and configure developer mode for local plugin development.
+
+<Note>
+  The installed set of Native Plugins travels with config backup and sync — importing a backup or pointing a second Mac at your sync folder will reproduce your plugin setup through the real install/uninstall lifecycle. Script Plugin install state, private stores, and developer mode are machine-local and never travel in backup or sync.
+</Note>

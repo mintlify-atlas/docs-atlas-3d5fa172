@@ -1,0 +1,127 @@
+---
+title: "Native Plugins: Image Conversion and Hosts Management"
+sidebarTitle: "Native Plugins"
+description: "Native Plugins are first-party feature modules that ship in AnyDoor's binary and toggle on and off from Settings — no download required."
+---
+
+Native Plugins are first-party feature modules that ship inside the AnyDoor app binary. "Installing" one is a purely logical state change — there is nothing to download — and it takes effect immediately: panel rows, palette commands, hotkeys, and settings surfaces all appear the moment installation completes. Uninstalling is equally immediate and fully reversible, with every piece of user data retained so that reinstalling restores the plugin exactly as you left it. Manage Native Plugins from **Settings → Plugins**.
+
+## Install and uninstall semantics
+
+<Steps>
+  <Step title="Open Settings → Plugins">
+    Click the AnyDoor menu bar icon and choose **Settings**, then navigate to the **Plugins** tab. Every available plugin is listed with its current state.
+  </Step>
+  <Step title="Find the plugin">
+    Locate the Native Plugin you want — **Image Conversion** or **Hosts Management** — in the list.
+  </Step>
+  <Step title="Click Install">
+    Click **Install**. The plugin's panel rows, palette commands, hotkeys, and settings entries appear immediately. No relaunch is required.
+  </Step>
+  <Step title="Use and configure">
+    The plugin is now fully active. Open its settings, record a hotkey, or use its panel rows and palette commands right away.
+  </Step>
+</Steps>
+
+To uninstall, return to **Settings → Plugins** and click **Uninstall** next to the plugin. Every surface disappears, but your data — SwiftData rows, preferences, and recorded hotkeys — is kept. Uninstall is **transactional**: if the deactivation step fails for any reason, the plugin remains installed rather than being left in a half-removed state.
+
+### Hotkey retention
+
+A retained hotkey is given up only if you rebind it to something else while the plugin is uninstalled. In that case the newer binding wins on reinstall. If you leave a hotkey alone while a plugin is uninstalled, it is waiting for you exactly where you set it.
+
+### Upgrade migration
+
+If you used a feature before it became a plugin — Hosts profiles exist in your database, or conversion history is present — the plugin arrives **pre-installed** when you upgrade. Fresh installs start with every Native Plugin uninstalled. This ensures upgrading users never lose access to features they were already relying on.
+
+### Backup and sync participation
+
+The set of installed Native Plugins travels in config backup and sync. Importing a backup or pointing a second Mac at your sync folder reproduces your plugin setup through the real install/uninstall lifecycle on the receiving machine.
+
+<Note>
+  Uninstalling the Hosts Management plugin does **not** revert active `/etc/hosts` entries — the system state is intentionally left in effect until you reinstall and make explicit changes. This is by design: the uninstall lifecycle never mutates user-visible system state.
+</Note>
+
+---
+
+## Image Conversion plugin
+
+The Image Conversion plugin provides a dedicated workspace window for converting images between formats and compressing them to a target file size. Enable it from **Settings → Plugins**.
+
+### Workspace window
+
+The workspace opens in its own window — bindable to a global hotkey — with three main areas:
+
+- **Collapsible sidebar** (toggle with **⌘B**): holds the pending basket of images to convert and the conversion history below it.
+- **Canvas**: shows an original-vs-result comparison view.
+- **Bottom control bar**: switches between Format Mode and Target Size Mode, houses the quality slider, and hosts the **Convert All** button.
+
+When the hotkey is pressed, it also echoes the current Finder selection into the basket automatically.
+
+### Adding images
+
+<CardGroup cols={3}>
+  <Card title="Drag & Drop" icon="hand">
+    Drag image files from Finder or any other source directly onto the workspace window.
+  </Card>
+  <Card title="⌘O" icon="folder-open">
+    Use the standard Open dialog to browse and select one or more image files.
+  </Card>
+  <Card title="⌘V" icon="clipboard">
+    Paste copied image files from Finder, or paste a copied bitmap directly from another app.
+  </Card>
+</CardGroup>
+
+### Format Mode
+
+Format Mode converts images to a target format. Select any of the ten supported output formats:
+
+`PNG` · `JPEG` · `HEIC` · `AVIF` · `WebP` · `TIFF` · `GIF` · `BMP` · `PDF` · `ICO`
+
+The canvas shows an **exact live preview** — the same bytes a real conversion run would produce — updating in real time as you move the quality slider.
+
+<Tip>
+  WebP output is encoded by a bundled copy of **libwebp** because macOS can decode WebP natively but cannot encode it. The bundled encoder is always available regardless of macOS version.
+</Tip>
+
+### Target Size Mode
+
+Target Size Mode compresses images to a byte budget while keeping the **source format** intact. The compression strategy depends on the format:
+
+| Format | Strategy |
+|---|---|
+| JPEG, HEIC, AVIF, WebP | Bounded quality search until the target size is met |
+| PNG | Scale the image down; scaling always available as fallback (floored at 640 px on the longest edge) |
+
+Already-fitting sources pass through byte-identical. If the target size is unreachable at the floor resolution, an explicit banner appears with a **Save Anyway** option that delivers the best-effort result.
+
+### Convert All
+
+Clicking **Convert All** prompts you to choose an output folder (the choice is remembered). The conversion run is **cancellable at any time** with **⌘.**.
+
+### History
+
+The sidebar's history panel records every conversion with:
+
+- Output format and file size
+- Conversion timestamp
+- Thumbnail of the result
+- **Reveal in Finder** button
+- **Copy** action for the output file
+
+The history retains the last 50 conversions. A **Clear All** action removes all history entries at once.
+
+---
+
+## Hosts Management plugin
+
+The Hosts Management plugin provides a built-in editor for `/etc/hosts` with support for multiple named profiles and one-click switching between them. Enable it from **Settings → Plugins**.
+
+<Note>
+  The Hosts Management plugin is covered in full detail — including profile management, the XPC helper, and privilege escalation fallback — on the [Hosts Management](/features/hosts-management) feature page.
+</Note>
+
+Writes are performed through a **privileged XPC helper** registered as an `SMAppService` daemon, which verifies the caller's code signature before applying changes. If the helper is not installed, AnyDoor falls back to an administrator-authorized AppleScript.
+
+<Warning>
+  Uninstalling the Hosts Management plugin does not revert any active `/etc/hosts` entries. System state is left exactly as-is and remains in effect until you reinstall the plugin and make explicit changes.
+</Warning>

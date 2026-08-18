@@ -1,0 +1,138 @@
+---
+title: "Script Plugin Manifest Reference for AnyDoor"
+sidebarTitle: "Manifest Reference"
+description: "Complete reference for every field in AnyDoor's manifest.json — required fields, optional localization, capability declarations, and all validation errors."
+---
+
+Every Script Plugin package must contain a `manifest.json` file at its root. AnyDoor reads and validates this file before loading the plugin's JavaScript bundle; a manifest that fails validation is refused entirely, leaving the app state and on-disk store untouched. The manifest is also the security boundary: the `capabilities` array determines which host APIs are injected into the plugin's JavaScriptCore context — an undeclared capability simply does not exist in the plugin's code.
+
+## Full Example
+
+```json
+{
+  "id": "dev.anydoor.hn-top",
+  "name": "Hacker News Top",
+  "description": "Top stories from Hacker News as a searchable list.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "entryPoint": "bundle.js",
+  "capabilities": ["fetch", "openURL"],
+  "localizedNames": {
+    "zh": "Hacker News 热门"
+  },
+  "localizedDescriptions": {
+    "zh": "以可搜索列表展示 Hacker News 热门文章。"
+  }
+}
+```
+
+## Using `defineManifest` in TypeScript
+
+Rather than writing `manifest.json` by hand, author it in TypeScript with `defineManifest`. The build script (`build.mjs` in scaffolded projects) imports the module and emits the validated JSON to `dist/manifest.json`. More importantly, `defineManifest` captures the declared capability tuple so `definePlugin` can narrow the `api` type at compile time.
+
+```typescript
+// src/manifest.ts
+import { defineManifest } from "@anydoor-dev/api";
+
+export default defineManifest({
+  id: "dev.anydoor.hn-top",
+  name: "Hacker News Top",
+  description: "Top stories from Hacker News as a searchable list.",
+  version: "1.0.0",
+  apiVersion: 1,
+  capabilities: ["fetch", "openURL"],
+  localizedNames: {
+    zh: "Hacker News 热门",
+  },
+  localizedDescriptions: {
+    zh: "以可搜索列表展示 Hacker News 热门文章。",
+  },
+});
+```
+
+## Field Reference
+
+### Required Fields
+
+<ParamField path="id" type="string" required>
+  A unique reverse-DNS identifier for the plugin, e.g. `"dev.anydoor.hn-top"`. Used as the key for the plugin's private store, log file name, and all internal bookkeeping. Must be a non-empty string. Changing this value after distribution is equivalent to creating a new plugin — the old plugin's stored data is not migrated.
+</ParamField>
+
+<ParamField path="name" type="string" required>
+  The display name shown in Settings → Plugins and in the palette when the plugin is loading. Must be a non-empty string. Can be overridden per language with `localizedNames`.
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  A short description of what the plugin does, displayed in the plugin detail view within Settings. Must be a non-empty string. Can be overridden per language with `localizedDescriptions`.
+</ParamField>
+
+<ParamField path="version" type="string" required>
+  A version string for the plugin release, e.g. `"1.0.0"`. AnyDoor records this for display in Settings but does not enforce semantic versioning or compare versions during install.
+</ParamField>
+
+<ParamField path="apiVersion" type="number" required>
+  The host API version this plugin targets. **Must be `1`** — the only version currently implemented. AnyDoor rejects any other value with an `unknownAPIVersion` error.
+</ParamField>
+
+### Optional Fields
+
+<ParamField path="entryPoint" type="string" default="bundle.js">
+  The filename of the JavaScript bundle inside the package directory. Defaults to `"bundle.js"` when absent. Scaffolded projects always produce `dist/bundle.js`, so you rarely need to set this explicitly.
+</ParamField>
+
+<ParamField path="capabilities" type="string[]" default="[]">
+  The set of host capabilities the plugin is permitted to use. An absent or empty array is valid — a display-only plugin that returns static rows needs no capabilities. Any capability string not in the known set causes an `unknownCapability` validation error.
+
+  Valid values: `"fetch"`, `"store"`, `"toast"`, `"pasteboard"`, `"delay"`, `"openURL"`, `"translate"`. See the [Capabilities reference](/plugins/capabilities) for details on each.
+</ParamField>
+
+<ParamField path="localizedNames" type="object">
+  An object whose keys are bare language codes (e.g. `"zh"`, `"en"`, `"ja"`) and whose values are the plugin's display name in that language. When AnyDoor is running in a language that has an entry here, it shows the localized name instead of `name`. Falls back to `name` when the current language has no entry or the entry is empty.
+
+  ```json
+  "localizedNames": {
+    "zh": "Hacker News 热门",
+    "ja": "Hacker News トップ"
+  }
+  ```
+</ParamField>
+
+<ParamField path="localizedDescriptions" type="object">
+  Same structure as `localizedNames`, but for the plugin description. Falls back to `description` when no entry exists for the current language.
+
+  ```json
+  "localizedDescriptions": {
+    "zh": "以可搜索列表展示 Hacker News 热门文章。"
+  }
+  ```
+</ParamField>
+
+## Validation Errors
+
+AnyDoor validates the manifest through a strict pipeline. Every error is side-effect-free: if validation fails at any stage, the runtime and on-disk store are left exactly as they were. The typed error cases are:
+
+<AccordionGroup>
+  <Accordion title="fileUnreadable">
+    `manifest.json` was missing from the package directory or could not be read (e.g. a permissions problem). Check that your package contains a `manifest.json` at its root and that the file is readable.
+  </Accordion>
+
+  <Accordion title="invalidJSON">
+    The manifest file's bytes were not valid JSON. Run the file through a JSON validator (`node -e "JSON.parse(require('fs').readFileSync('dist/manifest.json', 'utf8'))"`) to find the syntax error.
+  </Accordion>
+
+  <Accordion title="missingField(String)">
+    A required field (`id`, `name`, `description`, `version`, or `apiVersion`) was absent or the wrong type. The error carries the field name. An empty string also triggers this error — every required string field must be non-empty.
+  </Accordion>
+
+  <Accordion title="unknownAPIVersion(Int)">
+    The `apiVersion` field named a version the current AnyDoor build does not implement. The only valid value today is `1`. This error is intentionally strict: it prevents an older AnyDoor from silently misinterpreting a plugin written for a future API.
+  </Accordion>
+
+  <Accordion title="unknownCapability(String)">
+    A string in the `capabilities` array names no known capability. The error carries the unrecognised string. Check for typos — the valid values are `fetch`, `store`, `toast`, `pasteboard`, `delay`, `openURL`, and `translate` (case-sensitive).
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  The `defineManifest` TypeScript helper makes `unknownCapability` and `missingField` errors impossible at build time — the TypeScript compiler rejects unknown capability strings and enforces that all required fields are present.
+</Note>

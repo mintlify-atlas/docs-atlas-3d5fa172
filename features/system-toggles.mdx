@@ -1,0 +1,121 @@
+---
+title: "System Toggles and Quick Actions in AnyDoor"
+sidebarTitle: "System Toggles"
+description: "Complete reference for every built-in toggle and one-shot action in AnyDoor, including Keep Awake, audio controls, Port Manager, and more."
+---
+
+AnyDoor ships a full toolkit of system toggles and quick actions that are available without installing any plugin. Each item can be shown or hidden in the menu bar panel, bound to a global hotkey, and invoked from the command palette — all from Settings → Panel. Toggles maintain live state (the panel row reflects the current on/off value at all times), while actions are fire-and-forget and return feedback via a toast.
+
+## Built-in Toggles
+
+Every toggle below is persistent across launches and reflects the true system state in the panel row. Toggling via hotkey, clicking the panel row, or running from the command palette all reach the same underlying system API.
+
+| Toggle | How it works |
+|--------|-------------|
+| **Keep Awake** | Creates an `IOPMAssertionCreateWithName` assertion (`kIOPMAssertPreventUserIdleDisplaySleep`) to block display and system sleep. Duration presets are 15, 30, 60, and 120 minutes, or indefinite. While timed, the panel row shows a countdown subtitle (e.g., "Awake until 14:30"). Enabling via a global hotkey defaults to indefinite. |
+| **Mute Audio** | Reads and writes the `kAudioDevicePropertyMute` property on the default Core Audio output device (scoped to `kAudioDevicePropertyScopeOutput`). |
+| **Microphone Mute** | Reads and writes `kAudioDevicePropertyMute` on the default Core Audio input device (`kAudioDevicePropertyScopeInput`). Not every input device exposes a settable mute (common with built-in mics and AirPods); if the property is not settable, a toast explains this instead of silently doing nothing. |
+| **Dark Mode** | Runs an AppleScript against the system appearance (`tell application "System Events" to tell appearance preferences to set dark mode`) to flip between Light and Dark. |
+| **Hide Desktop Icons** | Toggles Finder's `CreateDesktop` default, then posts a `Finder` restart notification so the change takes effect immediately. |
+| **Show Hidden Files** | Toggles the `AppleShowAllFiles` key in Finder's domain and relaunches Finder so the change is visible at once. |
+| **Hide Dock** | Reads and writes the `autohide` Dock preference via AppleScript, then restarts the Dock process. |
+| **Auto-hide Menu Bar** | Sets the `_HIHideMenuBar` system default to show or hide the menu bar automatically on the active display. |
+| **Keyboard Lock** | Installs a CGEvent tap filter that swallows all keyboard events except AnyDoor's own registered hotkeys. Designed for cleaning the keyboard. The lock can be released by pressing the assigned hotkey again, or by quitting AnyDoor. |
+
+<Note>
+Keep Awake duration presets are accessible from the panel row's secondary interaction (hover or click-hold). The chosen preset is remembered for subsequent activations in the same session.
+</Note>
+
+## Built-in Actions
+
+Actions execute once and do not maintain state. They produce a toast on completion where applicable.
+
+| Action | What it does |
+|--------|-------------|
+| **Lock Screen** | Activates the macOS lock screen immediately. |
+| **Display Sleep** | Puts all connected displays to sleep via `IORegistryEntrySetCFProperty` on the IODisplayWrangler. |
+| **System Sleep** | Triggers a system sleep via `IOPMSleepSystem`. |
+| **Empty Trash** | Moves Trash contents to permanent deletion, playing the system Empty Trash sound on completion. |
+| **Flush DNS cache** | Runs `dscacheutil -flushcache` and `killall -HUP mDNSResponder` to clear the macOS DNS resolver cache. |
+| **Restart Finder** | Sends a `SIGTERM` to Finder (AppleScript or `killall Finder`), causing it to relaunch automatically. |
+| **Restart Dock** | Terminates the Dock process; macOS relaunches it immediately. |
+| **Restart SystemUIServer + ControlCenter** | Terminates both `SystemUIServer` and `ControlCenter`; used to resolve stuck menu bar icons or status items. |
+| **OCR Screen Region** | Opens a crosshair selection overlay across all connected displays. After selection, Apple's Vision framework runs text recognition on the captured region and copies the result to the clipboard. A toast confirms the copied text. |
+| **Scan QR / Barcode** | Opens the same region selector; the captured area is passed to Vision's barcode detector, which decodes the payload and copies it to the clipboard. |
+| **Pick Color** | Presents the macOS system color-sampling loupe (`NSColorSampler`). On selection, the picked color is formatted and copied to the clipboard. The output format (HEX `#RRGGBB`, `rgb(r, g, b)`, `hsl(h, s%, l%)`, SwiftUI `Color(red:green:blue:)`, or CSS `#rrggbb`) is configurable and synced via Settings. |
+| **Translate Text** | Opens the translation window for typing or pasting text. |
+| **Translate Selection** | Reads the current text selection (via a temporary pasteboard copy/restore) and sends it to the translation window. The original clipboard contents are fully preserved. |
+| **Screenshot Translate** | Opens the region selector; the captured area is OCR'd and the recognized text is fed directly into the translation window. |
+
+<Tip>
+Color format preference (`hex`, `rgb`, `hsl`, `swiftUI`, or `css`) is stored under the `pickColor.format` defaults key and participates in config sync, so the same format follows you across Macs.
+</Tip>
+
+## Scheduled Shutdown
+
+Scheduled Shutdown lets you arm a one-shot countdown that triggers a graceful or forced system shutdown after a chosen delay.
+
+<CardGroup cols={2}>
+  <Card title="Arm a countdown" icon="clock">
+    Select a duration preset from the panel row or command palette. The shutdown time is stored and persists across relaunches and sleep/wake cycles.
+  </Card>
+  <Card title="Cancel before it fires" icon="ban">
+    A warning panel appears before the countdown reaches zero. You can cancel from the panel or from the scheduled shutdown row in the menu bar. The row shows the target time as a subtitle while armed.
+  </Card>
+</CardGroup>
+
+Graceful shutdown uses AppleScript (`tell application "System Events" to shut down`), which honors unsaved-work prompts. A forced shutdown is routed through the privileged XPC helper (the same daemon used by Hosts management), which executes an immediate halt. If the privileged helper is not installed, only graceful shutdown is available.
+
+## Port Manager
+
+Port Manager surfaces every listening TCP port on the system directly in the menu bar panel.
+
+<CardGroup cols={2}>
+  <Card title="Flat list and tree view" icon="list">
+    Toggle between a flat list of all listening ports and a process-grouped tree that nests ports under their owning process. Both views show the port number, protocol, and process name.
+  </Card>
+  <Card title="Search and filter" icon="magnifying-glass">
+    Type in the search field to filter by port number or process name in real time.
+  </Card>
+  <Card title="Live refresh" icon="arrow-rotate-right">
+    Trigger a manual refresh at any time. If the underlying `lsof` scan fails, Port Manager retries automatically.
+  </Card>
+  <Card title="Kill process" icon="skull">
+    Select any port row and choose Kill Process. A confirmation dialog prevents accidental termination. The kill is sent via `SIGTERM`.
+  </Card>
+</CardGroup>
+
+Port Manager uses `/usr/sbin/lsof -nP -iTCP -sTCP:LISTEN` to enumerate listening ports. No elevated privileges are required to list ports, but killing a process owned by another user will fail unless AnyDoor has the necessary permissions.
+
+## External Display Brightness
+
+AnyDoor controls external monitor brightness via the DDC/CI protocol over VCP code `0x10`, displaying an on-screen OSD that mirrors the change.
+
+<Tabs>
+  <Tab title="Apple Silicon">
+    Uses a native `IOAVService`-based DDC backend that communicates over the USB-C/Thunderbolt transport layer. Cached per `CGDirectDisplayID`; the cache is invalidated on display topology changes (hot-plug/unplug).
+  </Tab>
+  <Tab title="Intel">
+    Uses the vendored `IntelDDC` backend (derived from MonitorControl's open-source implementation) to send DDC commands over the legacy I²C path.
+  </Tab>
+</Tabs>
+
+Global **Brightness Up** and **Brightness Down** hotkeys step the brightness of the display under the mouse cursor. The Brightness row in the panel opens a popover listing all connected external displays with individual sliders.
+
+<Note>
+Built-in Retina displays (the internal laptop panel) are not controllable via DDC/CI; brightness control only applies to externally connected monitors that advertise DDC support.
+</Note>
+
+## Bluetooth Battery
+
+Hovering the Bluetooth Battery row in the menu bar panel opens a popover listing all connected Bluetooth accessories and their current battery levels.
+
+The service queries two public, permission-free macOS sources concurrently:
+- `system_profiler SPBluetoothDataType -json` — provides rich detail including individual Left / Right / Case percentages for AirPods.
+- `pmset -g accps` — covers HID++ mice and other accessories that `system_profiler` may miss.
+
+Results from both sources are merged and cached for 30 seconds to avoid re-running processes on every hover. The cache is invalidated on demand (the refresh button forces an immediate re-scan).
+
+<Info>
+Because there is no push notification for Bluetooth battery changes, the popover polls on open. Battery levels are therefore accurate as of the last refresh timestamp shown in the popover.
+</Info>

@@ -1,0 +1,333 @@
+---
+title: "Script Plugin API Reference for @anydoor-dev/api"
+sidebarTitle: "API Reference"
+description: "Full reference for @anydoor-dev/api: definePlugin, defineManifest, entry points, Row fields, action builders, Detail markdown, and pagination."
+---
+
+`@anydoor-dev/api` is the TypeScript authoring surface for AnyDoor Script Plugins. It ships type definitions, the `definePlugin` and `defineManifest` identity helpers, and the `actions` row-action builders. At runtime these helpers register your entry points with the host and narrow the injected `api` object to exactly the capabilities your manifest declares — the capability boundary is enforced by both the TypeScript compiler and the AnyDoor sandbox at load time.
+
+Install manually if you are not using the scaffolder:
+
+```bash
+pnpm add @anydoor-dev/api
+```
+
+## Top-Level Exports
+
+### `defineManifest(manifest)`
+
+An identity function that captures the declared `capabilities` tuple for TypeScript inference. Import the return value in `plugin.ts` and pass it to `definePlugin` — this is what lets `definePlugin` narrow the `api` type.
+
+```typescript
+// src/manifest.ts
+import { defineManifest } from "@anydoor-dev/api";
+
+export default defineManifest({
+  id: "dev.anydoor.hn-top",
+  name: "Hacker News Top",
+  description: "Top stories from Hacker News.",
+  version: "1.0.0",
+  apiVersion: 1,
+  capabilities: ["fetch", "openURL"],
+});
+```
+
+### `definePlugin(manifest, handlers)`
+
+Registers the plugin's entry points with the AnyDoor host and injects a capability-narrowed `api` into each handler. Call this exactly once, at module top-level.
+
+```typescript
+import { definePlugin, actions } from "@anydoor-dev/api";
+import manifest from "./manifest.js";
+
+definePlugin(manifest, {
+  async rows(query, api) { /* ... */ },
+  async list(listId, query, api, cursor) { /* ... */ },
+  async detail(rowId, api, cursor) { /* ... */ },
+  async detailAction(rowId, actionId, api) { /* ... */ },
+  async action(rowId, actionId, argument, api) { /* ... */ },
+});
+```
+
+Only implement the entry points your plugin needs. An unimplemented entry point is never called.
+
+### `actions`
+
+Builders that produce the `action` value on a `Row`. Each builder returns an opaque descriptor the host interprets when the user commits a row.
+
+| Builder | Effect |
+| --- | --- |
+| `actions.detail()` | Push the markdown Detail for the row |
+| `actions.list(listId)` | Push a second-level list; `listId` is passed to `list()` |
+| `actions.openURL(url)` | Open a URL (http/https only) |
+| `actions.copy(text)` | Copy text to the clipboard |
+| `actions.argument()` | Drop into argument input mode; the input is passed to `action()` |
+| `actions.run(close?)` | Invoke `action()` and close the palette (default `true`); pass `false` to stay open and trigger a `rows()` re-render |
+
+---
+
+## Entry Points
+
+### `rows`
+
+<ParamField path="rows" type="(query: string, api: DeclaredAPI<C>) => Row[] | Promise<Row[]>">
+  Returns the root palette rows for the current search query. Called every time the user types in the palette while your plugin's command is active. After any row action completes (including a `run(false)` stay-open action), the host re-invokes `rows()` and re-renders the visible palette so badge and `isChecked` state update immediately.
+
+  ```typescript
+  async rows(query, api) {
+    const res = await api.fetch("https://hn.algolia.com/api/v1/search?tags=front_page");
+    const hits = (JSON.parse(res.body).hits ?? []) as Array<{
+      objectID: string;
+      title: string;
+    }>;
+    const needle = query.trim().toLowerCase();
+    return hits
+      .filter((h) => !needle || h.title.toLowerCase().includes(needle))
+      .map((h) => ({
+        id: h.objectID,
+        title: h.title,
+        action: actions.detail(),
+      }));
+  }
+  ```
+</ParamField>
+
+### `list`
+
+<ParamField path="list" type="(listId: string, query: string, api: DeclaredAPI<C>, cursor?: string) => ListResult | Promise<ListResult>">
+  Returns rows for a second-level list pushed by `actions.list(listId)`. Supports pagination — see [List Pagination](#list-pagination) below.
+
+  ```typescript
+  async list(listId, query, api, cursor) {
+    const PAGE = 25;
+    const start = cursor === undefined ? 0 : Number(cursor);
+    const ids = await fetchFeedIds(listId, api);      // e.g. from Firebase
+    const page = ids.slice(start, start + PAGE);
+    const rows = await fetchStories(page, api);
+    return {
+      rows: rows.map((s) => ({
+        id: String(s.id),
+        title: s.title,
+        subtitle: `${s.score} pts · ${s.descendants} comments`,
+        action: actions.detail(),
+      })),
+      more: start + PAGE < ids.length ? String(start + PAGE) : undefined,
+    };
+  }
+  ```
+</ParamField>
+
+### `detail`
+
+<ParamField path="detail" type="(rowId: string, api: DeclaredAPI<C>, cursor?: string) => DetailResult | Promise<DetailResult>">
+  Returns a markdown document (or a paginated chunk) for the Detail view. `DetailResult` is either a plain `string` of markdown, or an object `{ markdown, more?, actions? }`. See [Detail Pagination](#detail-pagination) and [Detail Actions](#detail-actions-footer-buttons).
+
+  ```typescript
+  detail(rowId) {
+    const story = stories.get(rowId);
+    if (!story) return "# Not found\n\nReopen the list to refresh.";
+    return [
+      `# ${story.title}`,
+      "",
+      `**${story.score}** points · by **${story.by}**`,
+      "",
+      `- [Read article](${story.url})`,
+      `- [HN comments](https://news.ycombinator.com/item?id=${rowId})`,
+    ].join("\n");
+  }
+  ```
+</ParamField>
+
+### `detailAction`
+
+<ParamField path="detailAction" type="(rowId: string, actionId: string, api: DeclaredAPI<C>) => DetailResult | Promise<DetailResult>">
+  Called when the user presses a footer button declared in a `DetailResult`'s `actions` array. The return value **replaces** the current Detail wholesale — its `markdown`, `more` cursor, and `actions` all update. Declare the *next* mode's actions on each result to build a toggle.
+
+  ```typescript
+  async detailAction(rowId, actionId, api) {
+    if (actionId === "translate") {
+      const translated = await api.translate(getStoryText(rowId));
+      return {
+        markdown: translated,
+        actions: [{ id: "original", label: "显示原文" }],
+      };
+    }
+    // actionId === "original"
+    return {
+      markdown: getStoryText(rowId),
+      actions: [{ id: "translate", label: "翻译" }],
+    };
+  }
+  ```
+</ParamField>
+
+### `action`
+
+<ParamField path="action" type="(rowId: string, actionId: string, argument: string, api: DeclaredAPI<C>) => unknown">
+  Invoked when a row's commit action is `actions.run()` or `actions.argument()`. For `argument()`, `argument` carries the text the user typed in the input field. The return value is ignored by the host.
+
+  ```typescript
+  async action(rowId, _actionId, _argument, api) {
+    const story = stories.get(rowId);
+    if (story) await api.openURL(story.url);
+  }
+  ```
+</ParamField>
+
+---
+
+## Row Fields
+
+A `Row` object describes one entry in the palette list.
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the row within this plugin invocation. Passed back to `detail()`, `action()`, and `detailAction()` to identify which row the user committed.
+</ParamField>
+
+<ParamField path="title" type="string" required>
+  Primary text shown in the row.
+</ParamField>
+
+<ParamField path="subtitle" type="string">
+  Secondary text shown below the title in smaller type.
+</ParamField>
+
+<ParamField path="symbol" type="string">
+  An SF Symbol name rendered as the row's leading icon (e.g. `"newspaper"`, `"star"`, `"link"`).
+</ParamField>
+
+<ParamField path="action" type="RowAction">
+  The commit action — what happens when the user presses Return on this row. Built with the `actions` builders. Omitting `action` makes the row non-interactive.
+</ParamField>
+
+<ParamField path="actionLabel" type="string">
+  Override label shown in the palette footer for this row's primary action (e.g. `"打开"`, `"Details"`).
+</ParamField>
+
+<ParamField path="badge" type="string">
+  Short status text rendered as a trailing chip on the row (e.g. `badge: enabled ? "开启" : "关闭"` on a toggle row). Because `rows()` is re-invoked after every action, a `run(false)` toggle updates the badge immediately.
+</ParamField>
+
+<ParamField path="isChecked" type="boolean">
+  Renders a leading checkmark on the row. Intended for second-level option-style lists where one item is the active selection.
+</ParamField>
+
+---
+
+## Detail Markdown
+
+The host renders Detail content with the system markdown parser. Supported block and inline elements:
+
+| Element | Syntax |
+| --- | --- |
+| Headings | `#` through `######` |
+| Paragraphs | Blank-line separated text |
+| Ordered / unordered lists | `1.` / `-` or `*` |
+| Fenced code blocks | ` ``` ` with optional language tag |
+| Thematic breaks | `---` |
+| Blockquotes | `> …` — drawn with a leading bar in secondary text |
+| Image previews | `![alt](https://…)` — async loaded, capped height; `http`/`https` only |
+| Bold / italic | `**bold**` / `*italic*` |
+| Inline code | `` `code` `` |
+| Links | `[label](url)` — tapped links are scheme-guarded like `openURL` |
+
+<Note>
+  Bare image URLs in plain text are **not** auto-detected. If your data source provides plain-text image URLs, rewrite them to `![](url)` markdown before returning them.
+</Note>
+
+---
+
+## Detail Pagination
+
+Return a chunk object from `detail()` to load the document incrementally as the user scrolls. When `more` is present, the host shows a loading sentinel at the bottom; scrolling to it calls `detail(rowId, api, cursor)` with the cursor and appends the returned markdown.
+
+```typescript
+const PAGE_SIZE = 20;
+
+async detail(rowId, api, cursor) {
+  const page = cursor === undefined ? 1 : Number(cursor);
+  const items = await fetchComments(rowId, page, api);
+
+  return {
+    markdown:
+      page === 1
+        ? renderHeader(rowId) + renderComments(items)
+        : renderComments(items),
+    more: items.length === PAGE_SIZE ? String(page + 1) : undefined,
+  };
+}
+```
+
+- **Cursor is opaque to the host.** Encode whatever pagination state you need — a page number, an API-issued token, a JSON object serialised to a string. It round-trips verbatim.
+- Omitting `more` (or returning a plain string) marks the document complete.
+- An empty chunk ends pagination cleanly; a thrown error keeps what is already rendered and stops paginating.
+- The host never issues more than one chunk request at a time.
+
+<Warning>
+  Actions on `DetailResult` are only read from the **initial** (non-cursor) response. An appended pagination chunk's `actions` are ignored. Encode any mode state into your `more` cursor so scroll-loaded chunks stay consistent with the current document.
+</Warning>
+
+---
+
+## List Pagination
+
+Return a page object from `list()` to append rows as the user scrolls:
+
+```typescript
+const PAGE_SIZE = 25;
+
+async list(listId, query, api, cursor) {
+  const start = cursor === undefined ? 0 : Number(cursor);
+  const allIds = await fetchFeedIds(listId, api);
+  const pageIds = allIds.slice(start, start + PAGE_SIZE);
+  const rows = await fetchStoriesById(pageIds, api);
+
+  return {
+    rows,
+    more:
+      start + PAGE_SIZE < allIds.length
+        ? String(start + PAGE_SIZE)
+        : undefined,
+  };
+}
+```
+
+- A returned `more` cursor adds a loading sentinel below the last row.
+- **Duplicate row ids are dropped** — if the feed shifted between page loads and a row id appears twice, only the first occurrence is shown.
+- While the user is typing a second-level query, the sentinel hides — filtering is local to rows already loaded, not a new network request.
+- A failed page fetch keeps what is already shown and stops paginating.
+
+---
+
+## Detail Actions (Footer Buttons)
+
+Declare `actions` on a `DetailResult` to add footer buttons. Each button has an `id` and a `label`. When pressed, the host calls `detailAction(rowId, actionId, api)` and replaces the entire Detail with the result.
+
+This pattern builds a translate/revert toggle:
+
+```typescript
+definePlugin(manifest, {
+  async detail(rowId, api) {
+    return {
+      markdown: renderOriginal(rowId),
+      actions: [{ id: "translate", label: "翻译" }],
+    };
+  },
+
+  async detailAction(rowId, actionId, api) {
+    if (actionId === "translate") {
+      return {
+        markdown: await api.translate(getOriginalText(rowId)),
+        actions: [{ id: "original", label: "显示原文" }],
+      };
+    }
+    // actionId === "original" — revert
+    return {
+      markdown: renderOriginal(rowId),
+      actions: [{ id: "translate", label: "翻译" }],
+    };
+  },
+});
+```
+
+Each call to `detailAction` returns the **complete** next state of the Detail, including the next set of footer actions. Declare the *opposite* mode's buttons on each result so the toggle cycles correctly. Declaring `actions` without implementing `detailAction` surfaces an inline error when the button is pressed.
