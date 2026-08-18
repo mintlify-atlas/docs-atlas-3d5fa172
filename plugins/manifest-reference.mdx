@@ -1,7 +1,7 @@
 ---
-title: "Script Plugin Manifest Reference for AnyDoor"
+title: "manifest.json Field Reference for AnyDoor Script Plugins"
 sidebarTitle: "Manifest Reference"
-description: "Complete reference for every field in AnyDoor's manifest.json — required fields, optional localization, capability declarations, and all validation errors."
+description: "Complete reference for AnyDoor's manifest.json: required fields, localization keys, capability declarations, and load-time validation errors."
 ---
 
 Every Script Plugin package must contain a `manifest.json` file at its root. AnyDoor reads and validates this file before loading the plugin's JavaScript bundle; a manifest that fails validation is refused entirely, leaving the app state and on-disk store untouched. The manifest is also the security boundary: the `capabilities` array determines which host APIs are injected into the plugin's JavaScriptCore context — an undeclared capability simply does not exist in the plugin's code.

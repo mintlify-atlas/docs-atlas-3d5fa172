@@ -33,7 +33,7 @@ Run any combination of providers simultaneously — results appear as stacked ca
 | **Apple** | On-device | Uses Apple's Translation framework; no data leaves the device. Language packs can be downloaded from Settings → Translation. Available on supported macOS versions. |
 | **Google** | Free (unofficial) | Google Translate free endpoint; no API key required. |
 | **Bing** | Free (unofficial) | Microsoft Bing Translator free endpoint; no API key required. |
-| **DeepL** | API | DeepL Pro/Free API. Requires a DeepL API key stored in Keychain. |
+| **DeepL / DeepLX** | API | DeepL Pro/Free API (requires a DeepL API key stored in Keychain). Set a custom base URL to target a self-hosted [DeepLX](https://github.com/OwO-Network/DeepLX) proxy instead; the API key becomes the optional DeepLX access token. |
 | **OpenAI** | OpenAI-compatible | `gpt-5.4-mini` via `https://api.openai.com/v1`. Configurable model and prompt template. |
 | **DeepSeek** | OpenAI-compatible | `deepseek-v4-flash` via `https://api.deepseek.com`. Ships with `thinking` disabled by default via `extraBodyJSON`. |
 | **通义千问 Qwen** | OpenAI-compatible | `qwen-plus` via DashScope international endpoint. |
@@ -125,7 +125,7 @@ All LLM-backed providers share the same `OpenAICompatibleProvider` implementatio
 </ParamField>
 
 <ParamField path="promptTemplate" type="string">
-  A Handlebars-style template rendered into the user message. Available placeholders: `{{source}}` (source language name or "auto"), `{{target}}` (target language name), `{{text}}` (the text to translate). Defaults to a built-in template when omitted.
+  The user message template. Three mustache-style placeholders are substituted at request time: `{{source}}` (source language name or "auto"), `{{target}}` (target language name), `{{text}}` (the text to translate). The template must contain `{{text}}`; a warning is shown in settings if it is missing. Defaults to a built-in professional translation prompt when omitted.
 </ParamField>
 
 <ParamField path="extraBodyJSON" type="string">

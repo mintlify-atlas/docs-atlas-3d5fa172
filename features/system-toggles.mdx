@@ -1,5 +1,5 @@
 ---
-title: "System Toggles and Quick Actions in AnyDoor"
+title: "System Toggles, Quick Actions, and Port Manager Tools"
 sidebarTitle: "System Toggles"
 description: "Complete reference for every built-in toggle and one-shot action in AnyDoor, including Keep Awake, audio controls, Port Manager, and more."
 ---
@@ -15,11 +15,11 @@ Every toggle below is persistent across launches and reflects the true system st
 | **Keep Awake** | Creates an `IOPMAssertionCreateWithName` assertion (`kIOPMAssertPreventUserIdleDisplaySleep`) to block display and system sleep. Duration presets are 15, 30, 60, and 120 minutes, or indefinite. While timed, the panel row shows a countdown subtitle (e.g., "Awake until 14:30"). Enabling via a global hotkey defaults to indefinite. |
 | **Mute Audio** | Reads and writes the `kAudioDevicePropertyMute` property on the default Core Audio output device (scoped to `kAudioDevicePropertyScopeOutput`). |
 | **Microphone Mute** | Reads and writes `kAudioDevicePropertyMute` on the default Core Audio input device (`kAudioDevicePropertyScopeInput`). Not every input device exposes a settable mute (common with built-in mics and AirPods); if the property is not settable, a toast explains this instead of silently doing nothing. |
-| **Dark Mode** | Runs an AppleScript against the system appearance (`tell application "System Events" to tell appearance preferences to set dark mode`) to flip between Light and Dark. |
-| **Hide Desktop Icons** | Toggles Finder's `CreateDesktop` default, then posts a `Finder` restart notification so the change takes effect immediately. |
+| **Dark Mode** | Runs an AppleScript against the system appearance (`tell application "System Events" to tell appearance preferences to set dark mode`) to flip between Light and Dark. Requires Automation permission to System Events; AnyDoor prompts on first use and shows a permission badge if denied. |
+| **Hide Desktop Icons** | Toggles Finder's `CreateDesktop` default via `/usr/bin/defaults`, then runs `killall Finder` so the change takes effect immediately. |
 | **Show Hidden Files** | Toggles the `AppleShowAllFiles` key in Finder's domain and relaunches Finder so the change is visible at once. |
-| **Hide Dock** | Reads and writes the `autohide` Dock preference via AppleScript, then restarts the Dock process. |
-| **Auto-hide Menu Bar** | Sets the `_HIHideMenuBar` system default to show or hide the menu bar automatically on the active display. |
+| **Hide Dock** | Reads `com.apple.dock autohide` via `CFPreferencesCopyAppValue`, writes it via `/usr/bin/defaults`, then runs `killall Dock` to apply immediately. |
+| **Auto-hide Menu Bar** | Writes both `_HIHideMenuBar` (NSGlobalDomain) and `AutoHideMenuBarOption` (com.apple.controlcenter) via `/usr/bin/defaults`, then posts `AppleInterfaceMenuBarHidingChangedNotification` so WindowServer re-reads them live without requiring a relaunch. |
 | **Keyboard Lock** | Installs a CGEvent tap filter that swallows all keyboard events except AnyDoor's own registered hotkeys. Designed for cleaning the keyboard. The lock can be released by pressing the assigned hotkey again, or by quitting AnyDoor. |
 
 <Note>

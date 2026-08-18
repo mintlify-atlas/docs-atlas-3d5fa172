@@ -1,5 +1,5 @@
 ---
-title: "Manage /etc/hosts Profiles with AnyDoor"
+title: "Manage /etc/hosts Profiles with Privileged Atomic Writes"
 sidebarTitle: "Hosts Management"
 description: "Create, switch, and edit named /etc/hosts profiles from a built-in editor — backed by a privileged XPC helper for password-free atomic writes."
 ---
@@ -41,7 +41,7 @@ This means `/etc/hosts` is never partially written; readers always see either th
 
 AnyDoor never touches system-owned content in `/etc/hosts`. It wraps all managed entries in sentinel comments:
 
-```
+```text
 # >>> AnyDoor managed block - do not edit below this line >>>
 # --- My Profile Name ---
 127.0.0.1  example.local

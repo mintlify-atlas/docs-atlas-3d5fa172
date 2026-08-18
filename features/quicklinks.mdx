@@ -49,7 +49,7 @@ Every Quicklink can have both a **keyword** and a **global hotkey**, which behav
 
 Each Quicklink can pin a specific application to open the destination, overriding the system's default handler. For example, you could open `https://github.com/…` in a specific browser rather than whichever is set as your default.
 
-The pinned app is stored by bundle ID. If that app is no longer installed when the Quicklink is triggered, AnyDoor falls back to the system default handler silently. The Settings editor shows the app's name and icon when a valid Open With app is configured.
+The pinned app is stored by bundle ID. If that app is no longer installed when the Quicklink is triggered, AnyDoor falls back to the system default handler and shows a brief toast informing you the pinned app was not found. The Settings editor shows the app's name and icon when a valid Open With app is configured.
 
 ## Managing Quicklinks
 

@@ -1,7 +1,7 @@
 ---
-title: "Backup and Restore AnyDoor Configuration"
+title: "Backup and Restore Your AnyDoor Configuration to JSON"
 sidebarTitle: "Backup & Restore"
-description: "Export a versioned JSON snapshot of your AnyDoor settings and import it on another Mac. Covers what is included, merge behaviour, and plugin lifecycle on import."
+description: "Export a portable JSON snapshot of your AnyDoor settings and import it on another Mac — covers inclusions, merge behaviour, and plugin lifecycle."
 ---
 
 AnyDoor's Backup & Restore feature produces a versioned JSON snapshot of your configuration — a single file you can save, share, or archive. Import it on another Mac to reproduce your full setup: app shortcuts, built-in preferences, Quicklinks, settings, and the installed plugin set all come along, and changes take effect immediately without a relaunch.
@@ -52,6 +52,7 @@ The snapshot is a plain JSON file versioned with a `schemaVersion` field. It rec
 | API keys | Stored in Keychain; never leave the machine |
 | `hyperKey.ownedSignatures` | Machine-specific identity |
 | `PortInventory.viewMode` | Machine-specific UI preference |
+| `SUSkippedVersion` | Machine-specific Sparkle update preference |
 | Script Plugin install state | Machine-local by design |
 | Script Plugin private stores | Machine-local by design |
 | Developer mode state | Machine-local by design |

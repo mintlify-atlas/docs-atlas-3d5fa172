@@ -1,5 +1,5 @@
 ---
-title: "Install Script Plugins in AnyDoor"
+title: "Installing Script Plugins from Zip Files and Install Links"
 sidebarTitle: "Installing Plugins"
 description: "Install third-party Script Plugins in AnyDoor from a zip file or an anydoor:// install link — palette rows appear immediately, no relaunch needed."
 ---
@@ -56,11 +56,11 @@ An install link is a URL of the form `anydoor://install-plugin?url=<https-zip-ur
   <Step title="Copy an install link">
     Copy the `anydoor://` install link for the plugin you want to install. For the bundled example plugins:
 
-    ```
+    ```text
     anydoor://install-plugin?url=https://github.com/ZingerLittleBee/AnyDoor/releases/latest/download/plugin-v2ex.zip
     ```
 
-    ```
+    ```text
     anydoor://install-plugin?url=https://github.com/ZingerLittleBee/AnyDoor/releases/latest/download/plugin-hackernews.zip
     ```
   </Step>
@@ -76,7 +76,7 @@ An install link is a URL of the form `anydoor://install-plugin?url=<https-zip-ur
     - Plugin **name**
     - Plugin **ID**
     - Plugin **version**
-    - **Download origin** (the URL the zip was fetched from)
+    - **Download origin** (the hostname the zip was fetched from)
     - **Declared capabilities** the plugin is requesting
 
     Confirm only if you trust the source and the requested capabilities look reasonable.

@@ -43,7 +43,7 @@ The palette searches all of the following simultaneously as you type, with stick
 
 Type any mathematical expression and the result appears as a top row immediately — press **Return** to copy it to the clipboard.
 
-```
+```text
 2 + 2                  → 4
 (1 + 2) * 3            → 9
 2 ^ 10                 → 1,024
@@ -60,7 +60,8 @@ pow(2, 8)              → 256
 - Powers: `^`
 - Percentage literals: `1234 * 8%` evaluates `8%` as `0.08`
 - Constants: `pi`, `e`
-- Scientific functions: `sqrt`, `sin`, `cos`, `tan`, `log`, `ln`, `pow`, `abs`, `ceil`, `floor` (trigonometric functions take radians)
+- Unary functions: `sqrt`, `cbrt`, `abs`, `exp`, `ln` (natural log), `log` / `log10` (base-10), `log2`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh` (trigonometric functions take radians)
+- Binary functions: `pow(base, exp)`, `min(a, b)`, `max(a, b)`
 
 <Note>
   Bare numbers are treated as port searches, not calculator input. Prefix with `=` to force evaluation — for example `=8080` computes the number 8080 rather than searching for a process listening on that port.
@@ -72,7 +73,7 @@ The auto-detect heuristic checks whether the string contains a binary operator, 
 
 Type a conversion expression and the answer appears as a top row. Press **Return** to copy.
 
-```
+```text
 # Length
 3 ft to m              → 0.9144 m
 
@@ -111,7 +112,7 @@ Currency rates are fetched from the [Frankfurter](https://www.frankfurter.app/) 
 
 Type a keyword followed by your payload and the transformed result appears immediately. A Raycast-style scope badge turns the keyword into a pill in the search field — subsequent characters are treated as the payload only, and Backspace on an empty field sheds the badge.
 
-```
+```text
 base64 Hello, World!   → SGVsbG8sIFdvcmxkIQ==
 base64 SGVsbG8sIFdvcmxkIQ==  → Hello, World!  (decode, when valid)
 
@@ -125,7 +126,7 @@ sha256 password        → 5e884898da28047151d0e56f8dc...
 
 **Auto-detected formats** (no keyword needed):
 
-```
+```text
 {"key":"value"}        → pretty-printed JSON / minified JSON (two rows)
 [{"a":1}]              → same for JSON arrays
 1717200000             → 2024-06-01 00:00:00 (local) / UTC / ISO 8601

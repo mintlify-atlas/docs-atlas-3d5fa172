@@ -1,5 +1,5 @@
 ---
-title: "Clipboard History: Browse and Re-paste Anything You've Copied"
+title: "Clipboard History: Search, Browse, and Re-paste Copies"
 sidebarTitle: "Clipboard History"
 description: "A searchable card wall captures every text snippet, image, and file you copy — with OCR, QR decode, color detection, favorites, and custom categories."
 ---
@@ -128,11 +128,12 @@ When a screenshot is taken, the captured image is automatically added to clipboa
 
 ## AnyDoor's Own Paste Suppression
 
-When AnyDoor re-pastes an item from history, it temporarily writes to `NSPasteboard.general`. The watcher's `beginSelfWrite` / `endSelfWrite` mechanism ensures these internal writes are never re-recorded as new history entries, preventing an infinite-growth loop.
+When AnyDoor re-pastes an item from history, it temporarily writes to `NSPasteboard.general`. The watcher's self-write gate ensures these internal writes are never re-recorded as new history entries, preventing an infinite-growth loop.
+
+All internal pasteboard writes are wrapped in `ClipboardWatcher.selfWrite { ... }`, which records the resulting `changeCount` so the next poll skips that change. A `selfWriteDepth` counter handles nested writes that span an async window — the watcher ignores any poll tick while depth is non-zero.
 
 ```swift
-// AnyDoor suppresses its own pasteboard writes via the watcher's self-write gate.
-// The selfWriteDepth counter ensures that even if a timer tick fires mid-write,
-// the interim pasteboard state is not captured.
+// All AnyDoor-owned pasteboard writes go through the self-write gate so the
+// watcher's next poll tick does not re-record the interim state.
 ClipboardWatcher.selfWrite(string: pastedText)
 ```
